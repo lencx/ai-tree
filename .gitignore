@@ -1,0 +1,8 @@
+node_modules/
+proof/
+*.mp4
+.DS_Store
+*.log
+.env*
+timeline-*.csv
+timeline-*.md
