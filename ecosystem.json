@@ -1,0 +1,349 @@
+[
+  {
+    "date": "2019-06-23",
+    "links": [
+      "https://blog.n8n.io/celebrating-n8n-second-anniversary/"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "n8n"
+      ],
+      "org": "n8n",
+      "note": "Jan Oberhauser creates the repository for a visual workflow automation tool.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "n8n"
+      ],
+      "org": "n8n",
+      "note": "Jan Oberhauser 创建 n8n 仓库，用可视化节点连接应用与自动化流程。",
+      "type": "框架与智能体"
+    }
+  },
+  {
+    "date": "2022-10-06",
+    "links": [
+      "https://arxiv.org/abs/2210.03629"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "ReAct"
+      ],
+      "org": "Princeton & Google",
+      "note": "The ReAct paper interleaves reasoning with actions in an external environment.",
+      "type": "Concepts"
+    },
+    "zh": {
+      "labels": [
+        "ReAct"
+      ],
+      "org": "Princeton & Google",
+      "note": "ReAct 论文提出让模型在推理与实际行动之间交替。",
+      "type": "技术概念"
+    }
+  },
+  {
+    "date": "2022-10-25",
+    "links": [
+      "https://pypi.org/project/langchain/0.0.1/"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "LangChain"
+      ],
+      "org": "LangChain",
+      "note": "Version 0.0.1 reaches PyPI, an early milestone for connecting language models to applications.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "LangChain"
+      ],
+      "org": "LangChain",
+      "note": "Python 软件包 0.0.1 上线 PyPI，开发者开始把语言模型和应用组件串联起来。",
+      "type": "框架与智能体"
+    }
+  },
+  {
+    "date": "2023-04-15",
+    "links": [
+      "https://github.com/Significant-Gravitas/AutoGPT/releases/tag/v0.2.0"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "Auto-GPT"
+      ],
+      "org": "Significant Gravitas",
+      "note": "The autonomous task agent reaches version 0.2.0 on GitHub.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "Auto-GPT"
+      ],
+      "org": "Significant Gravitas",
+      "note": "自主任务智能体在 GitHub 发布 v0.2.0。",
+      "type": "框架与智能体"
+    }
+  },
+  {
+    "date": "2023-07-18",
+    "links": [
+      "https://www.langchain.com/blog/announcing-langsmith"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "LangSmith"
+      ],
+      "org": "LangChain",
+      "note": "LangChain announces tools to trace, test and monitor LLM applications.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "LangSmith"
+      ],
+      "org": "LangChain",
+      "note": "推出可追踪、测试和监控大模型应用的开发平台。",
+      "type": "框架与智能体"
+    }
+  },
+  {
+    "date": "2023-11-07",
+    "links": [
+      "https://blog.n8n.io/n8ns-october-highlights-new-features-refined-cloud-plans-and-workflow-editor-improvements/"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "n8n × LangChain"
+      ],
+      "org": "n8n",
+      "note": "The team's October recap documents its new LangChain integration for building AI workflows.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "n8n × LangChain"
+      ],
+      "org": "n8n",
+      "note": "n8n 在十月回顾中记录了与 LangChain 的整合，工作流可以嵌入语言模型。",
+      "type": "框架与智能体"
+    }
+  },
+  {
+    "date": "2024-01-17",
+    "links": [
+      "https://www.langchain.com/blog/langgraph"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "LangGraph"
+      ],
+      "org": "LangChain",
+      "note": "LangChain publishes a graph framework for stateful agents that can revisit earlier steps.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "LangGraph"
+      ],
+      "org": "LangChain",
+      "note": "发布基于图的智能体框架，用状态和循环组织多步任务。",
+      "type": "框架与智能体"
+    }
+  },
+  {
+    "date": "2025-02-02",
+    "links": [
+      "https://karpathy.bearblog.dev/year-in-review-2025/",
+      "https://x.com/karpathy/status/1886192184808149383"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "Vibe Coding"
+      ],
+      "org": "Andrej Karpathy",
+      "note": "Karpathy coins a term for building software by describing intent and iterating on the results.",
+      "type": "Concepts"
+    },
+    "zh": {
+      "labels": [
+        "Vibe Coding"
+      ],
+      "org": "Andrej Karpathy",
+      "note": "Karpathy 用这个词描述通过自然语言表达意图、让模型写代码并反复试用的开发方式。",
+      "type": "技术概念"
+    }
+  },
+  {
+    "date": "2025-07-30",
+    "links": [
+      "https://www.langchain.com/blog/deep-agents"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "Deep Agents"
+      ],
+      "org": "LangChain",
+      "note": "LangChain describes how planning, files and subagents help an agent handle longer tasks.",
+      "type": "Concepts"
+    },
+    "zh": {
+      "labels": [
+        "Deep Agents"
+      ],
+      "org": "LangChain",
+      "note": "LangChain 介绍如何利用规划、文件和子智能体处理长任务。",
+      "type": "技术概念"
+    }
+  },
+  {
+    "date": "2025-10-22",
+    "links": [
+      "https://www.langchain.com/blog/langchain-langgraph-1dot0"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "LangChain 1.0 / LangGraph 1.0"
+      ],
+      "org": "LangChain",
+      "note": "Both Python agent frameworks reach 1.0.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "LangChain 1.0 / LangGraph 1.0"
+      ],
+      "org": "LangChain",
+      "note": "LangChain 和 LangGraph 智能体框架共同进入 1.0。",
+      "type": "框架与智能体"
+    }
+  },
+  {
+    "date": "2025-12-18",
+    "links": [
+      "https://claude.com/resources/articles/skills"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "Agent Skills"
+      ],
+      "org": "Anthropic",
+      "note": "Anthropic publishes the skill format as an open standard for use across tools.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "Agent Skills"
+      ],
+      "org": "Anthropic",
+      "note": "Anthropic 公开跨工具复用智能体技能的格式标准。",
+      "type": "框架与智能体"
+    }
+  },
+  {
+    "date": "2026-02-11",
+    "links": [
+      "https://openai.com/index/harness-engineering/"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "Harness Engineering"
+      ],
+      "org": "OpenAI",
+      "note": "OpenAI describes how repository structure, documentation and feedback loops guide coding agents.",
+      "type": "Concepts"
+    },
+    "zh": {
+      "labels": [
+        "Harness Engineering"
+      ],
+      "org": "OpenAI",
+      "note": "OpenAI 分享如何借助仓库结构、文档、自动化检查和反馈循环引导编程智能体。",
+      "type": "技术概念"
+    }
+  },
+  {
+    "date": "2026-02-25",
+    "links": [
+      "https://nousresearch.com/releases"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "Hermes Agent"
+      ],
+      "org": "Nous Research",
+      "note": "Nous Research releases an agent that carries memory and learned skills across sessions.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "Hermes Agent"
+      ],
+      "org": "Nous Research",
+      "note": "Nous Research 发布可跨会话保留记忆、从经验中积累技能的智能体。",
+      "type": "框架与智能体"
+    }
+  },
+  {
+    "date": "2026-08-13",
+    "links": [
+      "https://github.com/deepseek-ai/deepseek-harness",
+      "https://x.com/deepseek_ai/status/2087887408440164663"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "DeepSeek Harness (dsh)"
+      ],
+      "org": "DeepSeek",
+      "note": "The v0.1 developer preview organizes models, tools and sessions as plugins.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "DeepSeek Harness (dsh)"
+      ],
+      "org": "DeepSeek",
+      "note": "v0.1 开发者预览版以插件形式组织模型、工具和会话，命令名为 dsh。",
+      "type": "框架与智能体"
+    }
+  },
+  {
+    "date": "2026-12-08",
+    "links": [
+      "https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.0"
+    ],
+    "key": true,
+    "en": {
+      "labels": [
+        "Hermes Agent 1.0"
+      ],
+      "org": "Nous Research",
+      "note": "The agent project publishes its 1.0 release on GitHub.",
+      "type": "Frameworks & agents"
+    },
+    "zh": {
+      "labels": [
+        "Hermes Agent 1.0"
+      ],
+      "org": "Nous Research",
+      "note": "Hermes Agent 在 GitHub 发布 1.0 正式版。",
+      "type": "框架与智能体"
+    }
+  }
+]
