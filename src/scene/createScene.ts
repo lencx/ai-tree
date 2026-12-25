@@ -6,7 +6,7 @@ import {
   drop,
   gravity,
 } from "./flight";
-import { createShells } from "./shells";
+import { burnTime, createShells } from "./shells";
 import { dateAt, endTime } from "../timeline/scale";
 import type { Item, Burst, Hit, Frame } from "./types";
 import {
@@ -357,10 +357,61 @@ export function createScene(
     cache.set(key, dots);
     return dots;
   }
-  const firework = createShells(gpu.spark, glow, sparkColors, palette);
+  const { shell: firework, shuffle } = createShells(
+    gpu.spark,
+    gpu.segment,
+    glow,
+    sparkColors,
+    palette,
+    record,
+  );
+  function exhaust(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    k: number,
+    age: number,
+    fuse: number,
+    color: number[],
+    big: boolean,
+  ) {
+    const tail = big ? 1.16 : 0.42;
+    const start = Math.max(0, age - tail),
+      end = Math.min(age, fuse);
+    if (end <= start) return;
+    const steps = Math.ceil((end - start) * (big ? 26 : 15));
+    let ax = 0,
+      ay = 0,
+      power = 0;
+    for (let j = 0; j <= steps; j++) {
+      const sec = end - ((end - start) * j) / steps;
+      const d = flight(sec, k);
+      const bx = x + vx * d,
+        by = y + vy * d - drop(sec, k);
+      const heat = Math.max(0, 1 - (age - sec) / tail);
+      const alpha = (big ? 1.43 : 0.38) * heat ** 1.7;
+      if (j)
+        gpu.segment(
+          ax,
+          ay,
+          0,
+          bx,
+          by,
+          0,
+          color,
+          (big ? 4.8 : 1.8) * (0.6 + 0.4 * heat),
+          power,
+          alpha,
+        );
+      ax = bx;
+      ay = by;
+      power = alpha;
+    }
+  }
   function launch(b: Burst, t: number, stage: Array<() => void>) {
     const age = t - b.t;
-    if (age < 0 || age > b.fuse + 2.88) return;
+    if (age < 0 || age > b.fuse + (b.hero ? burnTime : 1.4)) return;
     const name = data[b.id][lang].labels[b.z],
       big = !!b.hero;
     const f = sat(age / b.fuse),
@@ -375,6 +426,7 @@ export function createScene(
       b.y + vy * flight(u * b.fuse, 1.25) - drop(u * b.fuse, 1.25);
     const c = sparkColors[b.c],
       size = b.id === 44 ? 51 : big ? Math.min(34, 395 / name.length) : 10.8;
+    exhaust(b.x, b.y, vx, vy, 1.25, age, b.fuse, big ? warm : c, big);
     if (big && dt < 0) {
       const nearApex = fade(0.56, 0.94, f);
       glow(px(f), py(f), 54 + nearApex * 35, "#ffe9a1", 0.1 + 0.25 * nearApex);
@@ -444,6 +496,10 @@ export function createScene(
         b.id === 44 ? 1.32 : 1,
         exitX,
         exitY,
+        b.id === 44
+          ? 72
+          : Math.round(((b.t - finale - 0.18) * rows) / 7.28) + 18,
+        b.id === 44 ? "chrysanthemum" : undefined,
       );
     const dots = glyph(name, big);
     const alpha = (1 - fade(0.21, big ? 2.18 : 1.38, dt)) * (big ? 1.73 : 1.13);
@@ -603,8 +659,8 @@ export function createScene(
         }
       }
     }
-    for (const [st, x, y, r, c] of skyBursts)
-      firework(x, y, r, cue - st, c, 0.94);
+    for (const [i, [st, x, y, r, c]] of skyBursts.entries())
+      firework(x, y, r, cue - st, c, 0.92, 0, 0, i);
     if (t >= finale) {
       const stage: Array<() => void> = [];
       for (const b of bursts) launch(b, t, stage);
@@ -612,6 +668,7 @@ export function createScene(
       // Stagger the side shells around the last launch, leaving the core readable.
       const span = Math.min(1.7, w / k / 1100);
       for (const side of [-1, 1]) {
+        const slot = side === 1 ? 43 : 42;
         const lag = side === 1 ? 0.14 : 0;
         firework(
           side * 323 * span,
@@ -620,6 +677,9 @@ export function createScene(
           t - 48.14 - lag,
           side === 1 ? 1 : 0,
           0.96,
+          0,
+          0,
+          slot + 0,
         );
         firework(
           side * 315 * span,
@@ -628,6 +688,9 @@ export function createScene(
           t - 52.54 - lag,
           side === 1 ? 5 : 3,
           0.89,
+          0,
+          0,
+          slot + 2,
         );
         firework(
           side * 269 * span,
@@ -636,6 +699,9 @@ export function createScene(
           t - 55.04 - lag,
           side === 1 ? 1 : 0,
           0.95,
+          0,
+          0,
+          slot + 4,
         );
         firework(
           side * 314 * span,
@@ -644,6 +710,9 @@ export function createScene(
           t - 57.24 - lag,
           side === 1 ? 3 : 1,
           1.15,
+          0,
+          0,
+          slot + 6,
         );
         firework(
           side * 212 * span,
@@ -652,13 +721,18 @@ export function createScene(
           t - 57.62 - lag,
           side === 1 ? 5 : 3,
           1.08,
+          0,
+          0,
+          slot + 8,
         );
       }
       for (const b of extras) {
         const age = t - b.start;
+        if (age < 0) continue;
         const startY = Math.min(-510, b.y - 135);
         const fuse = apexTime(b.y - startY, 2.6);
         const v = launchVelocity(b.x * 0.28, b.y - startY, fuse, 2.6);
+        exhaust(b.x * 0.72, startY, v.vx, v.vy, 2.6, age, fuse, warm, true);
         for (let i = 0; i < 44; i++) {
           const sec = age - i * 0.005;
           if (sec < 0 || sec > fuse) continue;
@@ -681,6 +755,7 @@ export function createScene(
           1.18,
           v.exitX,
           v.exitY,
+          90 + b.index,
         );
       }
     }
@@ -709,6 +784,14 @@ export function createScene(
       },
       position,
     );
+    if (record && t > 59.05) {
+      g.save();
+      g.resetTransform();
+      g.globalAlpha = fade(59.05, 60, t);
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, w, h);
+      g.restore();
+    }
     if (record && t < finale) {
       const a = 1 - fade(finale - 0.7, finale, t);
       if (t < 34) {
@@ -767,6 +850,7 @@ export function createScene(
     lightSky,
     clearSky: () => {
       extras.length = 0;
+      shuffle();
     },
     resize,
     dispose: gpu.dispose,

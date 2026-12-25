@@ -1,6 +1,7 @@
 import type { Language } from "../data";
 import type { Level } from "./types";
 import * as T from "three";
+import { makeTrails } from "./trails";
 import { makeSplats } from "./splats";
 import { makeHelix } from "./helix";
 export const TAU = Math.PI * 2,
@@ -398,8 +399,9 @@ export function makeLights(canvas: HTMLCanvasElement) {
   );
   points.frustumCulled = false;
   tree.add(points);
+  const trails = makeTrails(scene, uniforms.scale);
   const splats = makeSplats(tree, uniforms, rows, random(8834));
-  const max = 132000,
+  const max = 72000,
     fireGeo = new T.BufferGeometry(),
     xyz = new Float32Array(max * 3),
     clr = new Float32Array(max * 3),
@@ -424,7 +426,12 @@ export function makeLights(canvas: HTMLCanvasElement) {
   uniform float scale;
   varying vec3 vColor;
   varying float vStyle;
-  void main(){vColor=tint;vStyle=0.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=max(1.,scale*size);}`,
+  void main(){
+    vColor=tint;
+    vStyle=size<0.?1.:0.;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    gl_PointSize=max(1.,scale*abs(size));
+  }`,
     }),
   );
   fires.frustumCulled = false;
@@ -437,6 +444,7 @@ export function makeLights(canvas: HTMLCanvasElement) {
     color: number[],
     size: number,
     alpha: number,
+    flare = false,
   ) {
     if (count >= max || alpha < 0.005) return;
     const i = count * 3;
@@ -446,11 +454,12 @@ export function makeLights(canvas: HTMLCanvasElement) {
     clr[i] = color[0] * alpha;
     clr[i + 1] = color[1] * alpha;
     clr[i + 2] = color[2] * alpha;
-    sz[count++] = size;
+    sz[count++] = flare ? -size : size;
   }
   function resize(w: number, h: number, k: number) {
     renderer.setSize(w, h, false);
     splats.resize(w, h);
+    trails.resize(w, h);
     camera.aspect = w / h;
     camera.fov = (Math.atan(h / 2 / k / distance) * 360) / Math.PI;
     camera.updateProjectionMatrix();
@@ -515,6 +524,7 @@ export function makeLights(canvas: HTMLCanvasElement) {
     camera.position.set(...position);
     warp.visible = vals.thrust > 0.005;
     for (const k in vals) uniforms[k].value = vals[k];
+    fires.visible = count > 0;
     fireGeo.setDrawRange(0, count);
     for (const a of Object.values(fireGeo.attributes)) {
       if (!(a instanceof T.BufferAttribute)) continue;
@@ -522,17 +532,27 @@ export function makeLights(canvas: HTMLCanvasElement) {
       a.addUpdateRange(0, count * a.itemSize);
       a.needsUpdate = true;
     }
+    trails.flush();
     renderer.render(scene, camera);
     count = 0;
   }
   function dispose() {
     helix?.dispose();
     splats.dispose();
+    trails.dispose();
     for (const item of [sky, points, fires, warp]) {
       item.geometry.dispose();
       item.material.dispose();
     }
     renderer.dispose();
   }
-  return { resize, spark, render, setBands, distance, dispose };
+  return {
+    resize,
+    spark,
+    render,
+    setBands,
+    distance,
+    dispose,
+    segment: trails.segment,
+  };
 }
