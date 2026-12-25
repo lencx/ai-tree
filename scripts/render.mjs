@@ -37,6 +37,7 @@ try {
     );
   if (movie) {
     const dest = "intelligence-" + lang + ".mp4";
+    const partial = "intelligence-" + lang + ".partial.mp4";
     const child = spawn(
       "ffmpeg",
       [
@@ -57,7 +58,7 @@ try {
         "-c:v",
         "libx264",
         "-crf",
-        "15",
+        "18",
         "-preset",
         "veryfast",
         "-colorspace",
@@ -68,7 +69,7 @@ try {
         "bt709",
         "-movflags",
         "+faststart",
-        dest,
+        partial,
       ],
       { stdio: ["pipe", "inherit", "inherit"] },
     );
@@ -82,6 +83,7 @@ try {
     child.stdin.end();
     const [code] = await finish;
     if (code !== 0) throw new Error("Encoding error " + code);
+    fs.renameSync(partial, dest);
   } else {
     fs.mkdirSync("proof", { recursive: true });
     for (const t of mode === "proof"

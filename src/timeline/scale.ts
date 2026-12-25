@@ -1,10 +1,12 @@
 import type { Language, Milestone } from "../data";
 // Calendar landmarks give early discoveries room while preserving months after ChatGPT.
 export const epochs: [number, string][] = [
-  [0, "1943-01-01"],
-  [1.65, "1950-10-01"],
-  [3.05, "1966-01-01"],
-  [4.55, "1997-05-11"],
+  [0, "1928-07-01"],
+  [1.1, "1937-01-01"],
+  [2.1, "1943-01-01"],
+  [3.15, "1948-07-01"],
+  [4.15, "1966-01-01"],
+  [5.35, "1997-05-11"],
   [6.1, "2012-01-01"],
   [7.62, "2016-03-15"],
   [9.56, "2017-06-12"],
@@ -20,7 +22,7 @@ export const endTime = epochs.at(-1)![0];
 const arr = epochs.map(([t, s], i) => [
   t,
   Date.parse(s),
-  i <= 8 ? i * 211 : 8 * 211 + 160 + (i - 9) * 690,
+  i <= 10 ? i * 192 : 10 * 192 + 160 + (i - 11) * 690,
 ]);
 const sat = (x: number) => Math.min(1, Math.max(0, x));
 export function map(v: number, a: number, b: number) {
@@ -47,15 +49,15 @@ export function makeScale(host: HTMLCanvasElement, data: Milestone[]) {
   function add(x: number, lvl: number, label = "") {
     ticks.push({ x, lvl, label });
   }
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 10; i++) {
     const a = arr[i],
       b = arr[i + 1];
     add(a[2], 3, epochs[i][1].slice(0, 4));
     for (let j = 1; j < 10; j++)
       add(a[2] + ((b[2] - a[2]) * j) / 10, j === 5 ? 1 : 0);
   }
-  add(arr[8][2], 3, "2022");
-  for (let j = 1; j < 6; j++) add(arr[8][2] + (160 * j) / 6, 0);
+  add(arr[10][2], 3, "2022");
+  for (let j = 1; j < 6; j++) add(arr[10][2] + (160 * j) / 6, 0);
   for (let year = 2023; year <= 2026; year++)
     for (let m = 0; m < 12; m++) {
       const day = Date.UTC(year, m, 1),

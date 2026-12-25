@@ -3,6 +3,7 @@ import {
   ArrowLeftToLine,
   ArrowUpRight,
   List,
+  Languages,
   Maximize,
   Orbit,
   Pause,
@@ -59,7 +60,7 @@ export default function App() {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
     document.title =
       copy(lang)("AI Tree · A history of AI", "智能之树 · 人工智能年表") +
-      " · 1943–2026";
+      " · 1928–2026";
     const url = new URL(location.href);
     if (lang === "zh") url.searchParams.set("lang", "zh");
     else url.searchParams.delete("lang");
@@ -96,34 +97,42 @@ export default function App() {
                 {tr("AI Tree", "智能之树")}
               </h1>
               <span className="ml-2 hidden border-l border-white/20 pl-4 font-mono text-[11px] tracking-wider text-slate-300 sm:block">
-                1943 — 2026
+                1928 — 2026
               </span>
             </div>
-            <nav className="pointer-events-auto flex items-center gap-3 sm:gap-5">
+            <nav
+              aria-label={tr("Explore", "浏览")}
+              className="toolbar pointer-events-auto flex items-center"
+            >
               <a
-                className="quiet inline-flex items-center gap-1"
                 href="https://github.com/lencx/ai-tree"
-                title="GitHub · lencx/ai-tree"
                 aria-label="GitHub · lencx/ai-tree"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <MarkGithubIcon size={18} />
-                <span className="hidden sm:inline">lencx/ai-tree</span>
+                <MarkGithubIcon size={19} />
               </a>
-              <button className="quiet" id="lang" onClick={toggleLanguage}>
-                {tr("中文", "English")}
+              <button
+                id="lang"
+                aria-label={tr("切换至中文", "Switch to English")}
+                onClick={toggleLanguage}
+              >
+                <Languages size={19} />
               </button>
               <button
-                className="pill px-4"
                 id="timeline"
+                aria-label={tr("Timeline", "年表")}
                 onClick={() => setArchive(true)}
               >
-                <List size={16} />
-                {tr("Timeline", "年表")}
+                <List size={20} />
               </button>
             </nav>
           </header>
+          {fireworks && (
+            <div className="sky-hint pointer-events-none absolute inset-x-0 text-center text-xs tracking-wide text-amber-100">
+              {tr("Tap the sky to launch a firework", "点击夜空，放一束烟花")}
+            </div>
+          )}
           {!fireworks && (
             <aside className="marker pointer-events-none absolute">
               <button
@@ -166,7 +175,7 @@ export default function App() {
                 onClick={() => engine.current?.origin()}
               >
                 <ArrowLeftToLine size={13} />
-                1943
+                1928
               </button>
               <button
                 id="travel"
@@ -192,7 +201,9 @@ export default function App() {
                 onClick={() => engine.current?.fire()}
               >
                 <Sparkles size={16} />
-                {tr("Fireworks", "放烟花")}
+                {fireworks
+                  ? tr("More sparks", "再放一轮")
+                  : tr("Fireworks", "放烟花")}
               </button>
               <button
                 id="present"

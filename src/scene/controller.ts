@@ -1,5 +1,12 @@
+import { createMotion } from "./motion";
 import { eventsById, timeline, type Language, type Milestone } from "../data";
-import { createScene, duration, finale, mature } from "./createScene";
+import {
+  createScene,
+  dateInShow,
+  duration,
+  finale,
+  mature,
+} from "./createScene";
 import {
   makeScale,
   posAt,
@@ -74,6 +81,7 @@ export function attach(
   }
   const scale = makeScale(rail, timeline);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = createMotion(reduce);
   let lang = initial,
     playing = !reduce,
     ambient: number | null = reduce ? 0 : null,
@@ -89,6 +97,8 @@ export function attach(
     roam = 0,
     intro = !reduce,
     blocked = false;
+  let queuedFire = false,
+    completed = false;
   let last: Hud | undefined,
     raf = 0;
   type Drag = {
@@ -107,7 +117,7 @@ export function attach(
     options = { signal: events.signal };
   function draw() {
     const marker = focus ?? markerAt(axis);
-    const ended = t >= duration,
+    const ended = completed,
       fireworks = t >= finale;
     if (
       !last ||
@@ -130,6 +140,7 @@ export function attach(
       warp,
       voyage,
       travel: roam,
+      motion: motion.state,
     });
   }
   function resize() {
@@ -138,6 +149,7 @@ export function attach(
     draw();
   }
   function jump(e: Milestone) {
+    completed = queuedFire = false;
     intro = false;
     focus = e;
     playing = false;
@@ -152,6 +164,8 @@ export function attach(
     draw();
   }
   function seek(time: number, run = true) {
+    completed = queuedFire = false;
+    scene?.clearSky();
     focus = null;
     ambient = null;
     intro = false;
@@ -174,12 +188,18 @@ export function attach(
     draw();
   }
   function explore(x: number) {
+    completed = queuedFire = false;
     focus = null;
     intro = false;
     playing = false;
     ambient = null;
     goal = bound(x);
+    const interrupt = t >= finale;
     t = axis;
+    if (interrupt) {
+      warp = reduce ? 0 : 0.54;
+      draw();
+    }
     if (reduce) {
       axis = timeAt(goal);
       t = axis;
@@ -187,6 +207,7 @@ export function attach(
     }
   }
   function present() {
+    completed = queuedFire = false;
     intro = false;
     focus = null;
     ambient = 0;
@@ -265,6 +286,17 @@ export function attach(
     },
     options,
   );
+  canvas.addEventListener("pointerdown", motion.sample, options);
+  canvas.addEventListener("pointermove", motion.sample, options);
+  canvas.addEventListener("pointerleave", motion.release, options);
+  canvas.addEventListener("pointercancel", motion.release, options);
+  canvas.addEventListener(
+    "pointerup",
+    (e) => {
+      if (e.pointerType !== "mouse") motion.release();
+    },
+    options,
+  );
   canvas.addEventListener(
     "pointerdown",
     (e) => {
@@ -324,6 +356,10 @@ export function attach(
       if (e.timeStamp - drag.time > 90 || reduce) speed = 0;
       drag = null;
       if (!tap) return;
+      if (t >= finale) {
+        ignite(e.clientX, e.clientY);
+        return;
+      }
       const item = scene?.pick(e.clientX, e.clientY);
       if (item) reveal(item);
       else journey();
@@ -369,6 +405,25 @@ export function attach(
     },
     options,
   );
+  function ignite(x = innerWidth * 0.5, y = innerHeight * 0.32) {
+    if (t >= finale) {
+      scene?.lightSky(t, x, y);
+      playing = true;
+      draw();
+      return;
+    }
+    if (t < mature - 0.25) {
+      intro = false;
+      playing = queuedFire = true;
+      focus = null;
+      speed = inertia = 0;
+      scene?.clearSky();
+      draw();
+    } else {
+      roam = 0;
+      seek(finale - 0.3);
+    }
+  }
   let prev = performance.now();
   function loop(now: number) {
     const dt = Math.min(0.085, (now - prev) / 1000);
@@ -379,28 +434,37 @@ export function attach(
       if (ambient !== null && !drag && !scan) {
         if (!reduce) ambient += dt;
       } else if (playing) {
-        const rate = intro
-          ? t < 3.15
-            ? 1.65
-            : t < 15.6
-              ? 3.9
-              : 2.4
-          : t < 3.15
-            ? 1.12
-            : t < 15.6
-              ? 1.6
-              : t < mature
-                ? 0.74
-                : 1;
+        // A short sweep builds missing turns if fireworks are requested mid-journey.
+        const rate = queuedFire
+          ? 27
+          : t >= finale - 0.3
+            ? 1
+            : t >= mature
+              ? 4
+              : intro
+                ? t < 3.15
+                  ? 1.65
+                  : t < 15.6
+                    ? 3.9
+                    : 2.4
+                : t < 3.15
+                  ? 1.12
+                  : t < 15.6
+                    ? 1.6
+                    : 0.74;
         t = Math.min(duration, t + dt * rate);
-        if (intro && t >= mature) {
-          intro = playing = false;
-          ambient = 0;
-          t = mature + 1;
+        if (queuedFire && t >= mature - 0.25) {
+          queuedFire = false;
+          t = finale - 0.3;
         }
-        axis = Math.min(endTime, t);
+        if (t >= mature) intro = false;
+        axis = dateInShow(t);
         goal = posAt(axis);
-        if (t >= duration) playing = false;
+        if (t >= duration) {
+          present();
+          completed = true;
+          draw();
+        }
       } else if (Math.abs(goal - past) > 0.001 || Math.abs(inertia) > 0.01) {
         if (!scan && Math.abs(inertia) > 0.01) {
           goal = bound(goal + Math.max(-2300, Math.min(2300, inertia)) * dt);
@@ -413,27 +477,43 @@ export function attach(
         t = axis;
       }
       const shift = posAt(axis) - past;
+      const motionActive = motion.step(
+        dt,
+        speed + (shift * 0.003) / Math.max(0.001, dt),
+        playing || ambient !== null || t < finale,
+      );
       if (!drag) {
         rotation += speed * dt;
         speed *= Math.exp(-3.8 * dt);
         if (!reduce && t < finale && (ambient !== null || playing))
           orb += dt * (t < mature ? 0.12 : 0.22);
-        orb += shift * (intro ? 0.0015 : ambient === null ? 0.0033 : 0.0015);
+        orb +=
+          shift *
+          (t >= finale
+            ? 0.00028
+            : intro || queuedFire
+              ? 0.0015
+              : ambient === null
+                ? 0.0033
+                : 0.0015);
       }
       const travel = ambient === null && t < mature;
-      const gain = reduce
-        ? 0
-        : Math.min(
-            1,
-            Math.abs(shift) / Math.max(1, dt * 490) +
-              (playing && t < mature ? 0.2 : 0),
-          );
+      const gain =
+        reduce || (t >= finale && t < 58.7)
+          ? 0
+          : Math.min(
+              1,
+              Math.abs(shift) / Math.max(1, dt * 490) +
+                (playing && t < mature ? 0.2 : 0),
+            );
       warp += (gain - warp) * (1 - Math.exp(-dt * 6));
       voyage += shift * 0.0014 + (playing ? dt * 0.14 : 0);
-      const desired = travel ? (intro ? 0.36 : 0.66) : 0;
+      const desired = travel ? (intro || queuedFire ? 0.36 : 0.66) : 0;
       roam += (desired - roam) * (reduce ? 1 : 1 - Math.exp(-dt * 4.5));
       if (
+        motionActive ||
         playing ||
+        (!reduce && t < finale && ambient === null) ||
         (!reduce &&
           t < duration &&
           (ambient !== null || Math.abs(roam - desired) > 0.0001)) ||
@@ -455,8 +535,10 @@ export function attach(
     present,
     origin: () => seek(0),
     fire: () => {
-      roam = 0;
-      seek(finale - 0.3);
+      if (t >= finale) {
+        for (const col of [0.24, 0.5, 0.76])
+          ignite(innerWidth * col, innerHeight * (0.21 + Math.random() * 0.42));
+      } else ignite();
     },
     setLanguage(value: Language) {
       lang = value;
@@ -464,6 +546,7 @@ export function attach(
     },
     block(value: boolean) {
       blocked = value;
+      if (value) motion.release();
     },
     dispose() {
       cancelAnimationFrame(raf);

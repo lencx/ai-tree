@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "validate": "node scripts/validate.mjs",
     "preview": "vite preview",
-    "test": "node scripts/check.mjs",
+    "test": "node --experimental-strip-types --test scripts/flight.test.mjs && node scripts/check.mjs",
     "render": "node scripts/render.mjs",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" index.html scripts/*.mjs vite.config.ts"
   },

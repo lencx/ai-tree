@@ -251,16 +251,11 @@ button {
   .topbar {
     padding-inline: 12px;
   }
-  .topbar nav {
-    gap: 10px;
-  }
+
   .topbar h1 {
     font-size: 20px;
   }
-  .topbar .pill {
-    padding-inline: 10px;
-    gap: 5px;
-  }
+
   .topbar > div {
     gap: 5px;
   }
@@ -272,9 +267,6 @@ button {
   }
 }
 @media (max-width: 365px) {
-  .topbar nav .lucide-list {
-    display: none;
-  }
   .controls .pill {
     padding-inline: 7px;
   }
@@ -282,8 +274,61 @@ button {
     display: none;
   }
 }
-@media (max-width: 365px) {
-  .topbar a span {
-    display: none;
+
+.sky-hint {
+  top: max(74px, calc(env(safe-area-inset-top) + 52px));
+  text-shadow:
+    0 1px 8px #000,
+    0 0 16px #000;
+}
+.toolbar {
+  padding: 3px;
+  background: #09121ab5;
+  border: 1px solid #ffe9b429;
+  box-shadow: 0 2px 30px #0003;
+  border-radius: 24px;
+  backdrop-filter: blur(14px);
+  color: #f5ebd8;
+}
+.toolbar > * {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 39px;
+  height: 38px;
+  border-radius: 50%;
+}
+.toolbar > *:is(:focus-visible, :hover) {
+  color: #ffe39a;
+  background: #fcebba14;
+}
+.toolbar > *::after {
+  content: attr(aria-label);
+  position: absolute;
+  right: -3px;
+  top: calc(100% + 8px);
+  padding: 6px 10px;
+  color: #fff2d1;
+  background: #13202c;
+  border: 1px solid #ffe8b12b;
+  border-radius: 8px;
+  white-space: nowrap;
+  font-size: 12px;
+  pointer-events: none;
+  visibility: hidden;
+}
+.toolbar > *:focus-visible::after {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .toolbar > *:hover::after {
+    visibility: visible;
+    transition: visibility 0s 0.32s;
+  }
+}
+@media (pointer: coarse) {
+  .toolbar > * {
+    width: 42px;
+    height: 42px;
   }
 }

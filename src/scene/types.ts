@@ -1,3 +1,4 @@
+import type { Motion } from "./motion";
 import type { Language, Milestone } from "../data";
 export type Item = { event: Milestone; part: number };
 export type Level = { priority: number[]; items: Item[]; links: Milestone[] };
@@ -19,6 +20,7 @@ export interface Frame {
   highlightId?: number;
   orbit?: number | null;
   travel?: number;
+  motion?: Motion;
 }
 export interface Burst {
   id: number;
@@ -28,11 +30,10 @@ export interface Burst {
   t: number;
   tx: number;
   ty: number;
-  speed: number;
+  fuse: number;
   c: number;
   r: number;
   hero?: boolean;
-  seed: number;
 }
 export interface Hit {
   x: number;

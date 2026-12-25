@@ -3,7 +3,7 @@ import type { Level } from "./types";
 import * as T from "three";
 import { makeHelix } from "./helix";
 export const TAU = Math.PI * 2,
-  rows = 14,
+  rows = 15,
   bottom = -333,
   height = 740,
   lean = 0.112;
@@ -31,8 +31,10 @@ attribute vec4 params;
 attribute float phase;
 varying vec3 vColor;
 varying float vStyle;
-uniform float t, growth, fall, turn, scale, sky, finish;
+uniform float growth, fall, turn, scale, sky, finish;
+uniform float flow,twist,pointerX,pointerY,strength,rippleX,rippleY,rippleAge;
 void main(){
+  float t=flow;
   vec3 p=position;
   float size=params.x, h=params.y, type=params.z, a=params.w;
   float pulse=.5+.5*sin(phase*103.+t*(1.3+phase*3.2));
@@ -44,12 +46,36 @@ void main(){
     a*=flicker*(.22+.78*sky)*(1.-.94*finish);
     if(phase>.99){vStyle=1.;size*=2.;}
   }else if(type<1.5){
-    p.y+=1.9*sin(2.*t+phase*30.);
+    // Light washes travel across the dust beneath the tree.
+    float distanceXZ=length(p.xz);
+    float ring=pow(max(0.,cos(.035*distanceXZ-3.4*t)),9.);
+    p.y+=1.9*sin(2.*t+phase*30.)+ring*(3.+16.*abs(twist));
+    float drift=.08*t+twist*.3+sin(distanceXZ*.013-t)*.034;
+    p.xz=mat2(cos(drift),-sin(drift),sin(drift),cos(drift))*p.xz;
+    a*=.76+1.53*ring;
     a*=smoothstep(-.015,.12,growth)*flicker*(.1+.90*sky)*(1.-smoothstep(.91,1.16,fall));
     if(phase>.988){vStyle=1.;size*=3.;}
   }else if(type<5.5){
     float theta=turn;
-    if(type<2.5)theta+=t*.085;
+    float grain=sin(phase*593.+h*19.);
+    float push=twist*(.1+h*.45);
+    if(type<2.5){
+      // A slow inner eddy, with a faster, lighter population near its edges.
+      theta+=t*(.088+phase*.13)+.28*sin(t*1.1+h*12.)+push;
+      p.y+=8.*sin(t*(1.+phase)+phase*183.)+push*47.;
+      p.xz*=1.+.04*sin(phase*16.+h*9.-t*1.68)+.095*abs(push);
+    }else{
+      // Short pulses race up the coil, accelerating through each crest.
+      float run=h*3.7-t*.225-.061*sin(t*1.46);
+      float crest=pow(.5+.5*cos(6.283185*run),19.);
+      float head=pow(.5+.5*cos(6.283185*(h*11.1-t*.675-.183*sin(t*1.46))),12.);
+      float trail=sin(3.7*t-71.*h+phase*.65);
+      theta+=push*(.26+.32*grain)+.012*trail;
+      p.xz*=1.+.016*crest+.012*trail+.044*abs(push)*grain;
+      p.y+=1.6*trail+2.9*crest*grain+push*(3.+12.*grain);
+      size*=.94+.18*crest+.33*head*crest;
+      a*=.68+1.72*crest+.33*head+abs(push)*.56;
+    }
     float s=sin(theta),c=cos(theta);
     p.xz=mat2(c,-s,s,c)*p.xz;
     // Start on a deep spiral. Each point contracts into its final place
@@ -82,9 +108,48 @@ void main(){
   }else if(type<6.5){
     vStyle=1.;
     a*=smoothstep(.97,1.045,growth)*(1.-smoothstep(-.025,.065,fall))*flicker;
+  }else{
+    // A few independent comet heads travel on the same helix. Delay the
+    // sample time along each tail so it follows the head around the back.
+    float lane=position.x;
+    float behind=params.y;
+    float now=flow-behind*.48;
+    float span=now*(.042+lane*.002)+lane*.257+.009*sin(now*2.65+lane);
+    float altitude=fract(span);
+    float tail=1.-behind;
+    float angle=altitude*6.283185*${rows.toFixed(1)}+turn+twist*altitude*.55;
+    float width=behind*(4.+behind*10.);
+    float rr=36.+383.*pow(max(0.,1.-altitude),.88)+width*position.z;
+    p=vec3(sin(angle)*rr,-333.+740.*altitude+width*position.y,cos(angle)*rr);
+    float front=smoothstep(-.3,.6,cos(angle));
+    a*=tail*tail*(.1+front)*smoothstep(altitude-.018,altitude+.028,growth)
+       *(1.-smoothstep(.95-altitude,1.04-altitude,fall))*smoothstep(.0,.03,altitude)
+       *(1.-smoothstep(.974,1.,altitude));
+    if(behind<.008){size*=1.64;vStyle=1.;}
   }
-  vColor=tint*a;
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+  vec4 camera=modelViewMatrix*vec4(p,1.);
+  // Interact in projected space so the cursor still lands on the particles
+  // while the camera moves in and out. The type itself remains legible.
+  vec3 hue=tint;
+  if((strength>.001||rippleAge<1.35)&&type>.5){
+    float depth=max(.1,-camera.z/2600.);
+    vec2 projected=camera.xy/depth;
+    vec2 delta=projected-vec2(pointerX,pointerY);
+    float len=length(delta);
+    vec2 normal=delta/max(len,1.);
+    float intensity=exp(-len*len/10300.)*strength;
+    vec2 offset=(normal*(46.+45.*phase)+vec2(-normal.y,normal.x)*45.)*intensity;
+    vec2 origin=projected-vec2(rippleX,rippleY);
+    float wave=length(origin)-610.*rippleAge;
+    float kick=exp(-wave*wave/3400.)*(1.-smoothstep(.1,1.35,rippleAge));
+    offset+=origin/max(1.,length(origin))*kick*(32.+33.*phase);
+    camera.xy+=depth*offset;
+    float charge=min(1.,intensity+kick);
+    a*=1.+charge*2.2;size*=1.+charge*.46;
+    hue=mix(hue,vec3(1.,.925,.68),charge*.64);
+  }
+  vColor=hue*a;
+  gl_Position=projectionMatrix*camera;
   gl_PointSize=max(1.,size*scale);
   if(a<.007)gl_Position=vec4(3.,3.,3.,1.);
 }`;
@@ -116,7 +181,7 @@ export function makeLights(canvas: HTMLCanvasElement) {
   const distance = 2600;
   camera.position.z = distance;
   const uniforms = Object.fromEntries(
-    "t growth fall turn scale sky finish highlightId voyage thrust"
+    "t growth fall turn scale sky finish highlightId voyage thrust flow twist pointerX pointerY strength rippleX rippleY rippleAge"
       .split(" ")
       .map((k) => [k, { value: 0 }]),
   );
@@ -292,6 +357,21 @@ export function makeLights(canvas: HTMLCanvasElement) {
       0.8,
     );
   }
+  for (let lane = 0; lane < 4; lane++) {
+    for (let i = 0; i < 440; i++) {
+      const lag = (i / 440) ** 1.4;
+      add(
+        lane,
+        g(),
+        g(),
+        i < 11 ? warm : [gold, jade, gold, cold][lane],
+        i < 11 ? 18 + 12 * rnd() : 2 + rnd() * 5.5,
+        lag,
+        7,
+        i < 11 ? 2.8 : 1.28,
+      );
+    }
+  }
   const geometry = new T.BufferGeometry();
   for (const [k, array, n] of [
     ["position", pos, 3],
@@ -317,7 +397,7 @@ export function makeLights(canvas: HTMLCanvasElement) {
   );
   points.frustumCulled = false;
   tree.add(points);
-  const max = 56000,
+  const max = 132000,
     fireGeo = new T.BufferGeometry(),
     xyz = new Float32Array(max * 3),
     clr = new Float32Array(max * 3),

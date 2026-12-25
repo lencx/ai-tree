@@ -34,20 +34,29 @@ function Sources({ event, lang }: { event: Milestone; lang: Language }) {
   if (event.modelCard)
     resources.push({ url: event.modelCard, label: "Hugging Face" });
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {event.paper && (
+        <cite className="w-full text-xs leading-5 text-amber-100/80">
+          {event.paper}
+        </cite>
+      )}
       {resources.map(({ url, label }) => (
         <a
           className="source"
           key={url}
-          title={url}
+          title={label + " · " + url}
+          aria-label={label + " · " + url}
           href={url}
           target="_blank"
           rel="noopener noreferrer"
         >
-          {url.startsWith("https://github.com/") && (
-            <MarkGithubIcon className="mr-1 inline" size={14} />
+          {url.startsWith("https://github.com/") ? (
+            <MarkGithubIcon size={16} />
+          ) : (
+            <>
+              {label} <ArrowUpRight className="inline" size={13} />
+            </>
           )}
-          {label} <ArrowUpRight className="inline" size={13} />
         </a>
       ))}
     </div>
@@ -117,8 +126,8 @@ function Filter({
 }
 function download(rows: Milestone[], lang: Language) {
   const header = copy(lang)(
-    "Date|Team|Category|Name|Milestone|Source|Second source|GitHub|Hugging Face",
-    "日期|机构|类别|名称|事件|来源|补充来源|GitHub|Hugging Face",
+    "Date|Team|Category|Name|Milestone|Source|Second source|GitHub|Hugging Face|Paper",
+    "日期|机构|类别|名称|事件|来源|补充来源|GitHub|Hugging Face|论文",
   ).split("|");
   const body = rows.map((e) => {
     const a = e[lang];
@@ -132,6 +141,7 @@ function download(rows: Milestone[], lang: Language) {
       e.links[1] || "",
       e.github || "",
       e.modelCard || "",
+      e.paper || "",
     ];
   });
   const csv = [header, ...body]
@@ -152,6 +162,7 @@ const searchIndex = new Map(
       e.date,
       e.github,
       e.modelCard,
+      e.paper,
       ...[e.en, e.zh].map((a) =>
         [...a.labels, a.org, a.note, a.type].join(" "),
       ),
@@ -168,6 +179,15 @@ const choices = (field: "org" | "type", lang: Language) =>
 // Grouped announcements can launch models in two media on the same day.
 function matchesCategory(e: Milestone, type: string) {
   if (!type || type === e.en.type) return true;
+  if (type === "Papers")
+    return (
+      !!e.paper ||
+      e.links.some((s) =>
+        /^https:\/\/(arxiv.org|doi.org|pubmed.ncbi.nlm.nih.gov|aclanthology.org|proceedings.mlr.press|papers.nips.cc)\//.test(
+          s,
+        ),
+      )
+    );
   if (type === "Text")
     return (
       ["General", "Open weights", "Reasoning", "Code"].includes(e.en.type) ||
@@ -220,6 +240,7 @@ export function Archive({
     ["Images & vision", tr("Image", "图像")],
     ["Audio", tr("Audio", "音频")],
     ["Video & worlds", tr("Video", "视频")],
+    ["Papers", tr("Papers", "论文")],
   ];
   function change(setter: (x: string) => void) {
     return (x: string) => {
@@ -276,12 +297,13 @@ export function Archive({
                 value={type}
                 options={[
                   { value: "Text", label: tr("Text models", "文本模型") },
+                  { value: "Papers", label: tr("Papers", "论文") },
                   ...choices("type", lang),
                 ]}
                 change={change(setType)}
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               {media.map(([value, label]) => (
                 <button
                   key={value}
@@ -367,23 +389,17 @@ export function Archive({
               )}
             </p>
           </div>
-          <footer className="flex justify-between border-t border-white/10 px-5 py-3 text-sm">
+          <footer className="flex items-center justify-between border-t border-white/10 px-5 text-xs text-slate-400">
+            <span>{tr("Created by lencx", "作者 lencx")}</span>
             <a
-              className="inline-flex items-center gap-2 text-slate-300 hover:text-white"
+              className="quiet inline-flex w-9 items-center justify-center"
               href="https://github.com/lencx"
               target="_blank"
               rel="noopener noreferrer"
+              title="GitHub · @lencx"
+              aria-label="GitHub · @lencx"
             >
-              <MarkGithubIcon size={16} />
-              @lencx
-            </a>
-            <a
-              className="source"
-              href="https://github.com/lencx/ai-tree"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              lencx/ai-tree <ArrowUpRight className="inline" size={14} />
+              <MarkGithubIcon size={17} />
             </a>
           </footer>
         </Dialog.Popup>

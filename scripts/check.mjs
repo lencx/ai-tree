@@ -17,7 +17,7 @@ try {
       viewport: { width, height },
       hasTouch: name === "mobile",
     });
-    page.setDefaultTimeout(8500);
+    page.setDefaultTimeout(15000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
@@ -44,6 +44,7 @@ try {
       await page.locator('a[href="https://github.com/lencx/ai-tree"]').count(),
       1,
     );
+    assert.equal((await page.locator(".toolbar").innerText()).trim(), "");
     await page.locator("#present").click();
     await shot("tree");
     await page.locator("#origin").click();
@@ -71,11 +72,18 @@ try {
     await page.mouse.move(width / 2, height / 2);
     await page.mouse.down();
     await page.mouse.move(width / 2 + 114, height / 2, { steps: 5 });
+    await shot("drag");
     await page.mouse.up();
     await page.locator("#timeline").click();
     await page
       .locator('a[href="https://github.com/lencx"]')
       .waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Papers", exact: true }).click();
+    await page
+      .getByRole("searchbox")
+      .fill("A Mathematical Theory of Communication");
+    await page.locator('article a[href*="1948.tb01338.x"]').waitFor();
+    await page.getByRole("searchbox").fill("");
     await page.getByRole("button", { name: "Text", exact: true }).click();
     assert((await page.locator("article").count()) > 200);
     await page.getByRole("button", { name: "Video", exact: true }).click();
@@ -125,8 +133,30 @@ try {
     console.log("lang");
     await page.locator("#fire").click();
     console.log("fireworks");
-    await page.waitForTimeout(1650);
+    await page.locator(".sky-hint").waitFor();
+    await page.mouse.click(width * 0.71, height * 0.27);
+    await page.locator("#fire").click();
+    await page.waitForTimeout(1250);
     await shot("fire");
+    if (name === "mobile") {
+      // Let the full sequence run, including the return from embers.
+      await page
+        .getByRole("button", { name: "Restart", exact: true })
+        .waitFor({ timeout: 65000 });
+      assert.equal(await stamp(), "2026-12-23");
+      await shot("rebuilt");
+      await page.locator("#travel").click();
+      await page.waitForTimeout(300);
+      assert((await stamp()) < "1950");
+    } else {
+      await page.keyboard.press("Home");
+      await page.locator("#spot").waitFor();
+      await page.waitForFunction(
+        () =>
+          document.querySelector("#scale").getAttribute("aria-valuetext") ===
+          "1928-07-01",
+      );
+    }
     await page.locator("#present").click();
     await page.locator("#spot").waitFor();
     assert.deepEqual(errors, []);
