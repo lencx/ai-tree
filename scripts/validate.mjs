@@ -51,6 +51,7 @@ for (const locale of ["zh", "en"]) {
           "补充来源",
           "GitHub",
           "Hugging Face",
+          "论文",
         ]
       : [
           "Date",
@@ -63,6 +64,7 @@ for (const locale of ["zh", "en"]) {
           "Second source",
           "GitHub",
           "Hugging Face",
+          "Paper",
         ],
   ];
   for (const e of chronological) {
@@ -78,6 +80,7 @@ for (const locale of ["zh", "en"]) {
       e.links[1] || "",
       e.github || "",
       e.modelCard || "",
+      e.paper || "",
     ]);
   }
   fs.writeFileSync(
@@ -85,16 +88,16 @@ for (const locale of ["zh", "en"]) {
     "\uFEFF" + table.map((row) => row.map(quote).join(",")).join("\r\n"),
   );
   let md = cn
-    ? "# 智能之树 · 人工智能时间线\n\n整理至 2026-12-25。序章回顾 1943 年起的研究里程碑，主线从 ChatGPT 开放研究预览开始。收录代表性模型、开放权重、工具、产品和论文。同日多条事件并列，日期沿用所引来源的记法，论文取首次提交或发表日期。开放权重的许可各有不同。★ 为重点节点。"
-    : "# A Tree of Intelligence · AI timeline\n\nCompiled through 25 December 2026. The prologue traces research milestones from 1943. The main timeline starts with the ChatGPT research preview. This selection includes models, weight releases, tools, products and papers. Dates follow the linked announcements, platform logs or paper submissions. Licenses for open weights vary. A star marks selected highlights.";
+    ? "# 智能之树 · 人工智能时间线\n\n整理至 2026-12-25。序章回顾 1928 年起的研究里程碑，主线从 ChatGPT 开放研究预览开始。收录代表性模型、开放权重、工具、产品和论文。同日多条事件并列，日期沿用所引来源的记法，论文取首次提交或发表日期。开放权重的许可各有不同。★ 为重点节点。"
+    : "# A Tree of Intelligence · AI timeline\n\nCompiled through 25 December 2026. The prologue traces research milestones from 1928. The main timeline starts with the ChatGPT research preview. This selection includes models, weight releases, tools, products and papers. Dates follow the linked announcements, platform logs or paper submissions. Licenses for open weights vary. A star marks selected highlights.";
   let prev = "";
   for (const row of table.slice(1)) {
     const year = row[0].slice(0, 4),
       group =
         row[0] < "2022-11-30"
           ? cn
-            ? "序章 · 1943–2022"
-            : "Prologue · 1943–2022"
+            ? "序章 · 1928–2022"
+            : "Prologue · 1928–2022"
           : year;
     if (group !== prev) {
       md +=
@@ -114,11 +117,13 @@ for (const locale of ["zh", "en"]) {
       row[5] +
       " **" +
       row[3] +
-      "** | " +
+      "**" +
+      (row[10] ? " · *" + row[10] + "*" : "") +
+      " | " +
       row[4] +
       " | " +
       row
-        .slice(6)
+        .slice(6, 10)
         .filter(Boolean)
         .map(
           (u, i) =>

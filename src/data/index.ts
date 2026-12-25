@@ -10,6 +10,7 @@ export interface Milestone {
   date: string;
   key: boolean;
   links: string[];
+  paper?: string;
   github?: string;
   modelCard?: string;
   en: EventCopy;
