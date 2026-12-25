@@ -41,7 +41,7 @@ try {
     );
     const stamp = () => page.locator("#scale").getAttribute("aria-valuetext");
     assert.equal(
-      await page.locator('a[href="https://github.com/lencx"]').count(),
+      await page.locator('a[href="https://github.com/lencx/ai-tree"]').count(),
       1,
     );
     await page.locator("#present").click();
@@ -73,6 +73,9 @@ try {
     await page.mouse.move(width / 2 + 114, height / 2, { steps: 5 });
     await page.mouse.up();
     await page.locator("#timeline").click();
+    await page
+      .locator('a[href="https://github.com/lencx"]')
+      .waitFor({ state: "visible" });
     await page.getByRole("button", { name: "Text", exact: true }).click();
     assert((await page.locator("article").count()) > 200);
     await page.getByRole("button", { name: "Video", exact: true }).click();

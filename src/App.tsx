@@ -102,13 +102,14 @@ export default function App() {
             <nav className="pointer-events-auto flex items-center gap-3 sm:gap-5">
               <a
                 className="quiet inline-flex items-center gap-1"
-                href="https://github.com/lencx"
-                title="GitHub · @lencx"
+                href="https://github.com/lencx/ai-tree"
+                title="GitHub · lencx/ai-tree"
+                aria-label="GitHub · lencx/ai-tree"
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 <MarkGithubIcon size={18} />
-                <span>@lencx</span>
+                <span className="hidden sm:inline">lencx/ai-tree</span>
               </a>
               <button className="quiet" id="lang" onClick={toggleLanguage}>
                 {tr("中文", "English")}

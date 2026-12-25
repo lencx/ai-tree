@@ -367,6 +367,25 @@ export function Archive({
               )}
             </p>
           </div>
+          <footer className="flex justify-between border-t border-white/10 px-5 py-3 text-sm">
+            <a
+              className="inline-flex items-center gap-2 text-slate-300 hover:text-white"
+              href="https://github.com/lencx"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <MarkGithubIcon size={16} />
+              @lencx
+            </a>
+            <a
+              className="source"
+              href="https://github.com/lencx/ai-tree"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              lencx/ai-tree <ArrowUpRight className="inline" size={14} />
+            </a>
+          </footer>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
