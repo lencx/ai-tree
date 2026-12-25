@@ -1,6 +1,7 @@
 import type { Language } from "../data";
 import type { Level } from "./types";
 import * as T from "three";
+import { makeSplats } from "./splats";
 import { makeHelix } from "./helix";
 export const TAU = Math.PI * 2,
   rows = 15,
@@ -397,6 +398,7 @@ export function makeLights(canvas: HTMLCanvasElement) {
   );
   points.frustumCulled = false;
   tree.add(points);
+  const splats = makeSplats(tree, uniforms, rows, random(8834));
   const max = 132000,
     fireGeo = new T.BufferGeometry(),
     xyz = new Float32Array(max * 3),
@@ -448,6 +450,7 @@ export function makeLights(canvas: HTMLCanvasElement) {
   }
   function resize(w: number, h: number, k: number) {
     renderer.setSize(w, h, false);
+    splats.resize(w, h);
     camera.aspect = w / h;
     camera.fov = (Math.atan(h / 2 / k / distance) * 360) / Math.PI;
     camera.updateProjectionMatrix();
@@ -524,6 +527,7 @@ export function makeLights(canvas: HTMLCanvasElement) {
   }
   function dispose() {
     helix?.dispose();
+    splats.dispose();
     for (const item of [sky, points, fires, warp]) {
       item.geometry.dispose();
       item.material.dispose();
