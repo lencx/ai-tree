@@ -36,7 +36,7 @@ export function makeSplats(
     vertexShader: `
    attribute vec4 seed;
    uniform vec2 viewport;
-   uniform float growth,flow,turn,twist,fall,finish,thrust;
+   uniform float growth,flow,turn,twist,fall,finish,thrust,sky;
    varying vec2 q;
    varying vec3 color;
    const float tau=6.283185307;
@@ -49,6 +49,7 @@ export function makeSplats(
    void main(){
      float h=seed.x;
      float layer=seed.w;
+     if(layer>=12. && sky<.5){gl_Position=vec4(2.,2.,2.,1.);return;}
      float phase=seed.y*tau;
      float radius=36.+383.*pow(1.-h,.88);
      float flicker=.63+.37*sin(2.6*flow+phase+h*13.);

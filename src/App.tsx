@@ -10,6 +10,8 @@ import {
   RotateCcw,
   Sparkles,
   TreePine,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { MarkGithubIcon } from "@primer/octicons-react";
 import { useEffect, useRef, useState } from "react";
@@ -17,10 +19,19 @@ import { copy, eventsById, type Language, type Milestone } from "./data";
 import { attach, capture, type Hud } from "./scene/controller";
 import { Archive, Detail } from "./timeline/Archive";
 import { posAt, endTime } from "./timeline/scale";
+import { Views } from "./Views";
 
 const params = new URLSearchParams(location.search);
 const initial = params.get("lang") === "zh" ? "zh" : "en";
 const record = params.has("capture");
+const soundKey = "ai-tree:sound";
+function initialSound(): "on" | "off" {
+  try {
+    return localStorage.getItem(soundKey) === "off" ? "off" : "on";
+  } catch {
+    return "on";
+  }
+}
 
 export default function App() {
   const web = useRef<HTMLCanvasElement>(null),
@@ -28,15 +39,28 @@ export default function App() {
     rail = useRef<HTMLCanvasElement>(null);
   const engine = useRef<ReturnType<typeof attach> | null>(null);
   const [lang, setLang] = useState<Language>(initial);
+  const [audio, setAudio] = useState<"off" | "on" | "error">(initialSound);
+  const audible = audio === "on";
+  function toggleAudio() {
+    const next = audible ? "off" : "on";
+    setAudio(next);
+    try {
+      localStorage.setItem(soundKey, next);
+    } catch {
+      // The switch still works in browsers that block storage.
+    }
+  }
   const [archive, setArchive] = useState(false),
     [selected, select] = useState<Milestone | null>(null);
-  const [{ marker, playing, ended, fireworks, failed }, hud] = useState<Hud>({
-    marker: eventsById[44],
-    playing: false,
-    ended: false,
-    fireworks: false,
-    failed: false,
-  });
+  const [{ marker, playing, ended, fireworks, failed, view }, hud] =
+    useState<Hud>({
+      marker: eventsById[44],
+      playing: false,
+      ended: false,
+      fireworks: false,
+      failed: false,
+      view: "full",
+    });
   const tr = copy(lang);
   const toggleLanguage = () => setLang((l) => (l === "en" ? "zh" : "en"));
   useEffect(() => {
@@ -55,6 +79,9 @@ export default function App() {
       engine.current = null;
     };
   }, []);
+  useEffect(() => {
+    engine.current?.setSound(audible, () => setAudio("error"));
+  }, [audible]);
   useEffect(() => {
     engine.current?.setLanguage(lang);
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
@@ -77,7 +104,10 @@ export default function App() {
     select(e);
   }
   return (
-    <main className="fixed inset-0 isolate overflow-hidden select-none">
+    <main
+      data-view={view}
+      className="fixed inset-0 isolate overflow-hidden select-none"
+    >
       <canvas ref={web} id="lights" className="stage" aria-hidden="true" />
       <canvas
         ref={ink}
@@ -112,6 +142,27 @@ export default function App() {
               >
                 <MarkGithubIcon size={19} />
               </a>
+              <button
+                id="sound"
+                aria-label={
+                  audio === "error"
+                    ? tr("Sound unavailable. Try again", "声音不可用，点击重试")
+                    : audible
+                      ? tr("Mute sound", "关闭声音")
+                      : tr("Enable sound", "开启声音")
+                }
+                aria-pressed={audible}
+                onClick={toggleAudio}
+              >
+                {audible ? <Volume2 size={19} /> : <VolumeX size={19} />}
+              </button>
+              {!failed && (
+                <Views
+                  lang={lang}
+                  view={view}
+                  change={(v) => engine.current?.setView(v)}
+                />
+              )}
               <button
                 id="lang"
                 aria-label={tr("切换至中文", "Switch to English")}
@@ -171,6 +222,7 @@ export default function App() {
             <div className="controls pointer-events-auto flex w-full items-center justify-center gap-2 sm:gap-3">
               <button
                 id="origin"
+                aria-label="1928"
                 className="quiet endpoint"
                 onClick={() => engine.current?.origin()}
               >
@@ -179,6 +231,13 @@ export default function App() {
               </button>
               <button
                 id="travel"
+                aria-label={
+                  ended
+                    ? tr("Restart", "重新开始")
+                    : playing
+                      ? tr("Hold", "停留")
+                      : tr("Time travel", "时间穿梭")
+                }
                 className="pill gold"
                 onClick={() => engine.current?.journey()}
               >
@@ -197,6 +256,11 @@ export default function App() {
               </button>
               <button
                 id="fire"
+                aria-label={
+                  fireworks
+                    ? tr("More sparks", "再放一轮")
+                    : tr("Fireworks", "放烟花")
+                }
                 className="pill"
                 onClick={() => engine.current?.fire()}
               >
@@ -207,6 +271,7 @@ export default function App() {
               </button>
               <button
                 id="present"
+                aria-label="2026"
                 className="quiet endpoint"
                 onClick={() => engine.current?.present()}
               >

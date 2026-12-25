@@ -1,4 +1,5 @@
 import { createMotion } from "./motion";
+import { createSound, type TreeSound } from "./sound";
 import { eventsById, timeline, type Language, type Milestone } from "../data";
 import {
   createScene,
@@ -16,12 +17,21 @@ import {
   map,
 } from "../timeline/scale";
 
+export const views = [
+  "full",
+  "compact",
+  "cinema",
+  "tree",
+  "particles",
+] as const;
+export type View = (typeof views)[number];
 export type Hud = {
   marker: Milestone;
   playing: boolean;
   ended: boolean;
   fireworks: boolean;
   failed: boolean;
+  view: View;
 };
 declare global {
   interface Window {
@@ -99,6 +109,10 @@ export function attach(
     blocked = false;
   let queuedFire = false,
     completed = false;
+  let view: View = "full",
+    showcase = 0;
+  const immersive = () =>
+    view === "cinema" || view === "tree" || view === "particles";
   let last: Hud | undefined,
     raf = 0;
   type Drag = {
@@ -115,6 +129,22 @@ export function attach(
     inertia = 0;
   const events = new AbortController(),
     options = { signal: events.signal };
+  let sound: TreeSound | undefined;
+  function syncAudio() {
+    sound?.pause(blocked || document.hidden);
+  }
+  document.addEventListener("visibilitychange", syncAudio, options);
+  function setSound(enabled: boolean, onError: () => void) {
+    sound?.dispose();
+    sound = undefined;
+    if (!enabled) return;
+    try {
+      sound = createSound(onError);
+      syncAudio();
+    } catch {
+      onError();
+    }
+  }
   function draw() {
     const marker = focus ?? markerAt(axis);
     const ended = completed,
@@ -122,12 +152,24 @@ export function attach(
     if (
       !last ||
       marker !== last.marker ||
+      view !== last.view ||
       playing !== last.playing ||
       ended !== last.ended ||
       fireworks !== last.fireworks
     ) {
-      last = { marker, playing, ended, fireworks, failed: !scene };
+      last = { marker, playing, ended, fireworks, failed: !scene, view };
       hud(last);
+    }
+    if (view === "tree" || view === "particles") {
+      scene?.draw({
+        t: mature + 1,
+        ambient: showcase,
+        lang,
+        rotation,
+        treeOnly: view,
+        motion: motion.state,
+      });
+      return;
     }
     scale.render(axis, lang);
     scene?.draw({
@@ -141,11 +183,21 @@ export function attach(
       voyage,
       travel: roam,
       motion: motion.state,
+      sound,
     });
   }
   function resize() {
     scale.resize();
     scene?.resize();
+    draw();
+  }
+  function setView(next: View) {
+    if (!scene) return;
+    if (view !== "tree" && view !== "particles") showcase = 0;
+    view = next;
+    drag = scan = null;
+    speed = 0;
+    canvas.style.cursor = "grab";
     draw();
   }
   function jump(e: Milestone) {
@@ -228,7 +280,7 @@ export function attach(
   window.addEventListener(
     "wheel",
     (e) => {
-      if (blocked || e.ctrlKey) return;
+      if (blocked || e.ctrlKey || immersive()) return;
       e.preventDefault();
       const delta =
         Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -317,15 +369,17 @@ export function attach(
     "pointermove",
     (e) => {
       if (!drag) {
-        canvas.style.cursor = scene?.pick(e.clientX, e.clientY)
-          ? "pointer"
-          : "grab";
+        canvas.style.cursor =
+          !immersive() && scene?.pick(e.clientX, e.clientY)
+            ? "pointer"
+            : "grab";
         return;
       }
       const dx = e.clientX - drag.x,
         dy = e.clientY - drag.y;
       if (!drag.kind && Math.hypot(dx, dy) > 4)
-        drag.kind = Math.abs(dx) > Math.abs(dy) ? "orbit" : "date";
+        drag.kind =
+          immersive() || Math.abs(dx) > Math.abs(dy) ? "orbit" : "date";
       if (drag.kind === "date") {
         inertia = 0;
         explore(drag.at - dy * 3.4);
@@ -356,6 +410,10 @@ export function attach(
       if (e.timeStamp - drag.time > 90 || reduce) speed = 0;
       drag = null;
       if (!tap) return;
+      if (immersive()) {
+        setView("full");
+        return;
+      }
       if (t >= finale) {
         ignite(e.clientX, e.clientY);
         return;
@@ -378,6 +436,16 @@ export function attach(
     "keydown",
     (e) => {
       if (blocked || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (e.code === "KeyH") {
+        e.preventDefault();
+        if (!e.repeat) setView(views[(views.indexOf(view) + 1) % views.length]);
+        return;
+      }
+      if (e.code === "Escape" && view !== "full") {
+        setView("full");
+        return;
+      }
+      if (immersive()) return;
       if (
         e.code === "Space" &&
         !(e.target as HTMLElement).closest("button, input, select, a")
@@ -407,7 +475,7 @@ export function attach(
   );
   function ignite(x = innerWidth * 0.5, y = innerHeight * 0.32) {
     if (t >= finale) {
-      scene?.lightSky(t, x, y);
+      scene?.lightSky(t, x, y, sound);
       playing = true;
       draw();
       return;
@@ -428,7 +496,20 @@ export function attach(
   function loop(now: number) {
     const dt = Math.min(0.085, (now - prev) / 1000);
     prev = now;
-    if (!document.hidden && !blocked) {
+    if (
+      !document.hidden &&
+      !blocked &&
+      (view === "tree" || view === "particles")
+    ) {
+      if (!reduce && !drag) showcase += dt;
+      if (!drag) {
+        rotation += speed * dt;
+        speed *= Math.exp(-3.8 * dt);
+      }
+      sound?.move(Math.abs(speed) * 0.17, true, false, true);
+      const active = motion.step(dt, speed, true);
+      if (!reduce || active || Math.abs(speed) > 0.002) draw();
+    } else if (!document.hidden && !blocked) {
       const before = t,
         past = posAt(axis);
       if (ambient !== null && !drag && !scan) {
@@ -507,6 +588,11 @@ export function attach(
                 (playing && t < mature ? 0.2 : 0),
             );
       warp += (gain - warp) * (1 - Math.exp(-dt * 6));
+      sound?.move(
+        warp + Math.abs(speed) * 0.17,
+        playing || (ambient !== null && !reduce),
+        t >= finale && t < 58.7,
+      );
       voyage += shift * 0.0014 + (playing ? dt * 0.14 : 0);
       const desired = travel ? (intro || queuedFire ? 0.36 : 0.66) : 0;
       roam += (desired - roam) * (reduce ? 1 : 1 - Math.exp(-dt * 4.5));
@@ -530,6 +616,8 @@ export function attach(
   resize();
   raf = requestAnimationFrame(loop);
   return {
+    setSound,
+    setView,
     journey,
     jump,
     present,
@@ -546,11 +634,13 @@ export function attach(
     },
     block(value: boolean) {
       blocked = value;
+      syncAudio();
       if (value) motion.release();
     },
     dispose() {
       cancelAnimationFrame(raf);
       events.abort();
+      sound?.dispose();
       scene?.dispose();
     },
   };

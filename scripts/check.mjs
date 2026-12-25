@@ -19,6 +19,17 @@ try {
     });
     page.setDefaultTimeout(15000);
     const errors = [];
+    // Sample the final Web Audio mix without recording the user's device.
+    await page.addInitScript(() => {
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (target, ...args) {
+        if (target === this.context.destination) {
+          window.meter = this.context.createAnalyser();
+          connect.call(this, window.meter);
+        }
+        return connect.call(this, target, ...args);
+      };
+    });
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
@@ -45,8 +56,51 @@ try {
       1,
     );
     assert.equal((await page.locator(".toolbar").innerText()).trim(), "");
+    const sound = page.locator("#sound");
+    const audioState = (state) =>
+      page.waitForFunction(
+        (expected) => window.meter?.context.state === expected,
+        state,
+      );
+    const hearSound = () =>
+      page.waitForFunction(() => {
+        const data = new Float32Array(window.meter.fftSize);
+        window.meter.getFloatTimeDomainData(data);
+        return data.some((sample) => Math.abs(sample) > 0.015);
+      });
+    assert.equal(await sound.getAttribute("aria-pressed"), "true");
     await page.locator("#present").click();
+    await audioState("running");
+    await hearSound();
     await shot("tree");
+    const show = async (mode) => {
+      await page.locator("#view").click();
+      await page.locator('[data-mode="' + mode + '"]').click();
+      await page.locator('main[data-view="' + mode + '"]').waitFor();
+    };
+    await show("compact");
+    assert(await page.locator("#scale").isVisible());
+    assert(await page.locator("#spot").isHidden());
+    await shot("compact");
+    for (const mode of ["cinema", "tree", "particles"]) {
+      await page.keyboard.press("h");
+      await page.locator('main[data-view="' + mode + '"]').waitFor();
+      assert(await page.locator(".toolbar").isHidden());
+      assert(await page.locator("#scale").isHidden());
+      await shot(mode + "-view");
+    }
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.down();
+    await page.mouse.move(width / 2 + 80, height / 2, { steps: 4 });
+    await page.mouse.up();
+    assert(await page.locator("#scale").isHidden());
+    await page.keyboard.press("Escape");
+    await page.locator("#scale").waitFor();
+    await show("particles");
+    if (name === "mobile") await page.touchscreen.tap(56, 192);
+    else await page.mouse.click(56, 192);
+    await page.locator("#scale").waitFor();
+    assert.equal(await stamp(), "2026-12-23");
     await page.locator("#origin").click();
     await page.waitForTimeout(375);
     assert((await stamp()) < "1950");
@@ -75,6 +129,7 @@ try {
     await shot("drag");
     await page.mouse.up();
     await page.locator("#timeline").click();
+    await audioState("suspended");
     await page
       .locator('a[href="https://github.com/lencx"]')
       .waitFor({ state: "visible" });
@@ -100,6 +155,8 @@ try {
       "huggingface",
       "article",
       "paper",
+      "pdf",
+      "package",
       "docs",
       "release",
       "changelog",
@@ -108,9 +165,21 @@ try {
       assert(await first.getAttribute("aria-label"));
       assert.equal(await first.locator("svg,img").count(), 1);
     }
-    assert.equal(
-      await resource("paper").filter({ hasText: "Paper" }).count(),
-      await resource("paper").count(),
+    assert(
+      await page.locator("article .references").evaluateAll((groups) =>
+        groups.every((group) => {
+          const icons = [...group.querySelectorAll(".reference")];
+          return (
+            !group.textContent.trim() &&
+            icons.length > 0 &&
+            icons.every(
+              (icon) => icon.getAttribute("aria-label") && !icon.title,
+            ) &&
+            new Set(icons.map((icon) => icon.dataset.kind)).size ===
+              icons.length
+          );
+        }),
+      ),
     );
     assert(
       await resource("huggingface")
@@ -135,6 +204,39 @@ try {
           getComputedStyle(el).textDecorationLine === "underline",
       ),
     );
+    const search = page.getByRole("searchbox");
+    if (name === "desktop") {
+      await resource("paper").first().hover();
+      await page
+        .getByRole("tooltip")
+        .filter({ hasText: "Transmission of Information" })
+        .waitFor();
+      await search.hover();
+    }
+    for (const query of [
+      "Hermes Agent",
+      "Hermes Agent 1.0",
+      "Pi Agent",
+      "pi-agent-core",
+      "Ollama",
+    ]) {
+      await search.fill(query);
+      assert.equal(await page.locator("article").count(), 1, query);
+      assert.equal(await resource("github").count(), 1);
+      if (query === "Pi Agent")
+        assert.equal(
+          await resource("github").getAttribute("href"),
+          "https://github.com/earendil-works/pi",
+        );
+    }
+    if (name === "mobile") await resource("article").tap();
+    else await resource("article").hover();
+    const options = page.locator(".source-options");
+    await options.waitFor();
+    assert((await options.locator("a").count()) > 1);
+    await search.click();
+    await options.waitFor({ state: "hidden" });
+    await search.fill("");
     await page.getByRole("button", { name: "Papers", exact: true }).click();
     await page
       .getByRole("searchbox")
@@ -152,8 +254,8 @@ try {
     await page.getByRole("button", { name: "Reset", exact: true }).click();
     await page.getByRole("combobox", { name: "All years" }).click();
     await page.getByRole("option", { name: "2025", exact: true }).click();
-    const search = page.getByRole("searchbox");
     await search.fill("DeepSeek-R1");
+    assert((await page.locator("article").count()) > 1);
     await page.getByRole("dialog").getByText("中文", { exact: true }).click();
     assert.equal(
       await language.evaluate((el) => getComputedStyle(el).outlineStyle),
@@ -204,6 +306,8 @@ try {
     );
     await language.click();
     await page.keyboard.press("Escape");
+    await audioState("running");
+    assert.equal(await sound.getAttribute("aria-label"), "关闭声音");
     console.log("closed detail");
     await page.locator("#lang").click();
     console.log("lang");
@@ -213,6 +317,10 @@ try {
     await page.mouse.click(width * 0.71, height * 0.27);
     await page.locator("#fire").click();
     await page.waitForTimeout(1250);
+    await hearSound();
+    await sound.click();
+    await audioState("closed");
+    assert.equal(await sound.getAttribute("aria-pressed"), "false");
     await shot("fire");
     if (name === "mobile") {
       // Let the full sequence run, including the return from embers.
@@ -235,6 +343,17 @@ try {
     }
     await page.locator("#present").click();
     await page.locator("#spot").waitFor();
+    await page.reload();
+    await page.locator("#spot").waitFor();
+    assert.equal(await sound.getAttribute("aria-pressed"), "false");
+    assert.equal(await page.evaluate(() => !!window.meter), false);
+    await sound.click();
+    await audioState("running");
+    await hearSound();
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("ai-tree:sound")),
+      "on",
+    );
     assert.deepEqual(errors, []);
     console.log(name, "passed", page.url());
     await page.close();

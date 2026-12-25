@@ -45,7 +45,7 @@ void main(){
   if(type<.5){
     p.y=mod(p.y+860.-t*(3.+phase*29.),1720.)-860.;
     p.x+=14.*sin(t*.46+phase*33.);
-    a*=flicker*(.22+.78*sky)*(1.-.94*finish);
+    a*=flicker*sky*(1.-.94*finish);
     if(phase>.99){vStyle=1.;size*=2.;}
   }else if(type<1.5){
     // Light washes travel across the dust beneath the tree.
@@ -55,7 +55,7 @@ void main(){
     float drift=.08*t+twist*.3+sin(distanceXZ*.013-t)*.034;
     p.xz=mat2(cos(drift),-sin(drift),sin(drift),cos(drift))*p.xz;
     a*=.76+1.53*ring;
-    a*=smoothstep(-.015,.12,growth)*flicker*(.1+.90*sky)*(1.-smoothstep(.91,1.16,fall));
+    a*=smoothstep(-.015,.12,growth)*flicker*sky*(1.-smoothstep(.91,1.16,fall));
     if(phase>.988){vStyle=1.;size*=3.;}
   }else if(type<5.5){
     float theta=turn;
@@ -520,8 +520,11 @@ export function makeLights(canvas: HTMLCanvasElement) {
   function render(
     vals: Record<string, number>,
     position: [number, number, number] = [0, 0, distance],
+    labels = true,
   ) {
     camera.position.set(...position);
+    sky.visible = vals.sky > 0;
+    if (helix) helix.mesh.visible = labels;
     warp.visible = vals.thrust > 0.005;
     for (const k in vals) uniforms[k].value = vals[k];
     fires.visible = count > 0;

@@ -284,7 +284,13 @@ button {
   height: 38px;
   border-radius: 50%;
 }
-.toolbar > *:is(:focus-visible, :hover) {
+.toolbar
+  > *:is(
+    :focus-visible,
+    :hover,
+    [aria-pressed="true"],
+    [aria-expanded="true"]
+  ) {
   color: #ffe39a;
   background: #fcebba14;
 }
@@ -303,11 +309,11 @@ button {
   pointer-events: none;
   visibility: hidden;
 }
-.toolbar > *:focus-visible::after {
+.toolbar > *:not([aria-expanded="true"]):focus-visible::after {
   visibility: visible;
 }
 @media (hover: hover) {
-  .toolbar > *:hover::after {
+  .toolbar > *:not([aria-expanded="true"]):hover::after {
     visibility: visible;
     transition: visibility 0s 0.32s;
   }
@@ -317,6 +323,68 @@ button {
     width: 42px;
     height: 42px;
   }
+}
+@media (max-width: 365px) {
+  .toolbar > * {
+    width: 35px;
+  }
+  .topbar > div > svg {
+    display: none;
+  }
+}
+.view-options {
+  min-width: 238px;
+  max-height: var(--available-height);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 17px;
+  color: #fff5df;
+  background: #0b161f;
+  border: 1px solid #ffe8b12b;
+  box-shadow: 0 16px 48px #0009;
+}
+.view-options button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border-radius: 10px;
+  font-size: 14px;
+  padding: 11px;
+}
+.view-options button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: #fff1cc0f;
+  color: #ffe09b;
+}
+.view-options kbd {
+  padding: 1px 5px;
+  border: 1px solid #ffffff25;
+  border-radius: 4px;
+}
+[data-view="compact"] :is(.topbar > div, .marker, .hint, .sky-hint) {
+  display: none;
+}
+[data-view="compact"] .topbar {
+  justify-content: flex-end;
+}
+[data-view="compact"] .controls button {
+  font-size: 0;
+  gap: 0;
+  padding: 0;
+  min-width: 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+[data-view="compact"] .controls svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+/* Keep the ruler measurable while its controls are hidden. */
+:is([data-view="cinema"], [data-view="tree"], [data-view="particles"])
+  :is(.topbar, .marker, .foot, .sky-hint) {
+  visibility: hidden;
 }
 .panel {
   overflow-wrap: anywhere;
@@ -504,18 +572,30 @@ button {
   height: 1px;
   background: #d4e9ff12;
 }
-.reference {
-  display: inline-flex;
+.references {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  min-height: 30px;
-  font-size: 12px;
-  font-weight: 500;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-inline-start: -7px;
+}
+.reference {
+  display: inline-grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
   color: #90d8cd;
-  border-radius: 5px;
+  border-radius: 8px;
+  position: relative;
+  transition:
+    background-color 0.14s,
+    color 0.14s;
 }
 .reference[data-kind="paper"] {
-  color: #b9c9ff;
+  color: #bbc9ff;
+}
+.reference[data-kind="github"] {
+  color: #e5edf6;
 }
 .reference[data-kind="docs"],
 .reference[data-kind="changelog"] {
@@ -527,30 +607,97 @@ button {
 .reference[data-kind="pull"] {
   color: #dab6fe;
 }
-.reference[data-kind="github"],
-.reference[data-kind="huggingface"] {
-  justify-content: center;
-  min-width: 30px;
-  margin-inline: -4px;
-  color: #e5edf6;
-}
-.reference:is(:hover, :focus-visible) {
+.reference:is(:hover, :focus-visible, [data-popup-open]) {
   color: #fff;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  background: #cbe9ff18;
 }
-.reference[data-kind="github"]:hover,
-.reference[data-kind="huggingface"]:hover {
-  background: #def5ff13;
+.source-group::after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  bottom: 4px;
+  right: 3px;
 }
 @media (pointer: coarse) {
+  .references {
+    margin-inline-start: -10px;
+  }
   .reference {
-    min-height: 38px;
+    width: 40px;
+    height: 40px;
   }
-  .reference[data-kind="github"],
-  .reference[data-kind="huggingface"] {
-    min-width: 38px;
+  .source-group::after {
+    bottom: 6px;
+    right: 5px;
   }
+}
+.source-positioner {
+  z-index: 60;
+  max-width: calc(100vw - 24px);
+}
+.source-positioner[data-anchor-hidden] {
+  visibility: hidden;
+}
+.source-popup {
+  background: #12212d;
+  color: #f5f3ed;
+  padding: 11px 14px;
+  border: 1px solid #bacfe533;
+  border-radius: 12px;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 24px));
+  box-shadow: 0 10px 30px #0006;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.source-label {
+  display: block;
+  color: #f3d59c;
+  font-size: 12px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+.source-popup strong {
+  font-weight: 550;
+  display: block;
+}
+.source-url {
+  display: block;
+  font-size: 11px;
+  color: #a0b4c6;
+  margin-top: 2px;
+}
+.source-options {
+  max-height: min(360px, var(--available-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 6px;
+}
+.source-options .source-label {
+  margin: 5px 8px;
+}
+.source-options a {
+  display: block;
+  padding: 8px;
+  border-radius: 7px;
+}
+.source-options strong {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.source-options svg {
+  flex: none;
+  color: #83d9cb;
+  margin-top: 3px;
+}
+.source-options a:is(:hover, :focus-visible) {
+  background: #d3edff10;
 }
 .archive-footer {
   padding: 4px var(--gutter) max(4px, env(safe-area-inset-bottom));

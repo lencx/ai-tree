@@ -58,9 +58,9 @@ const highlights = [
   [121, 123, 127, 131, 139],
   [143, 145, 150, 154, 163],
   [170, 178, 187, 192],
-  [193, 201, 222, 224],
-  [226, 228, 243, 255],
-  [269, 279, 289],
+  [193, 201, 222, 223, 224],
+  [228, 243, 255],
+  [269, 279, 535, 289],
   [311, 321, 337],
   [341, 354],
   [405],
@@ -116,7 +116,7 @@ const skyBursts: [number, number, number, number, number][] = [
   [47, -326, 290, 120, 1],
 ];
 export function createScene(
-  data: Milestone[],
+  data: Record<number, Milestone>,
   web: HTMLCanvasElement,
   ink: HTMLCanvasElement,
   record = false,
@@ -132,10 +132,11 @@ export function createScene(
   const randomGen = random(706);
   const cos = Math.cos(lean),
     sin = Math.sin(lean);
+  const records = Object.values(data);
   const levels = highlights.map((priority, j) => {
     const items: Item[] = [],
       links: Milestone[] = [];
-    const events = data
+    const events = records
       .filter((e) => levelAt(e.date) === j)
       .sort((a, b) => a.date.localeCompare(b.date));
     for (const event of events) {
@@ -357,7 +358,7 @@ export function createScene(
     cache.set(key, dots);
     return dots;
   }
-  const { shell: firework, shuffle } = createShells(
+  const { shell, shuffle } = createShells(
     gpu.spark,
     gpu.segment,
     glow,
@@ -409,7 +410,12 @@ export function createScene(
       power = alpha;
     }
   }
-  function launch(b: Burst, t: number, stage: Array<() => void>) {
+  function launch(
+    b: Burst,
+    t: number,
+    stage: Array<() => void>,
+    firework: typeof shell,
+  ) {
     const age = t - b.t;
     if (age < 0 || age > b.fuse + (b.hero ? burnTime : 1.4)) return;
     const name = data[b.id][lang].labels[b.z],
@@ -529,15 +535,25 @@ export function createScene(
   // Keep pointer-launched shells independent of the automatic finale.
   const extras: { x: number; y: number; start: number; index: number }[] = [];
   let serial = 0;
-  function lightSky(t: number, clientX: number, clientY: number) {
+  function lightSky(
+    t: number,
+    clientX: number,
+    clientY: number,
+    sound?: Frame["sound"],
+  ) {
     if (extras.length >= 6) extras.shift();
+    const x = ((clientX / innerWidth - 0.5) * w) / k;
+    const y = ((0.5 - clientY / innerHeight) * h) / k;
+    sound?.launch(x, apexTime(Math.max(135, y + 510), 2.6));
     extras.push({
-      x: ((clientX / innerWidth - 0.5) * w) / k,
-      y: ((0.5 - clientY / innerHeight) * h) / k,
+      x,
+      y,
       start: t,
       index: serial++,
     });
   }
+  let previous = 0,
+    previousCue = 0;
   function draw({
     t,
     lang: locale,
@@ -549,6 +565,8 @@ export function createScene(
     orbit = null,
     travel = 0,
     motion,
+    sound,
+    treeOnly,
   }: Frame) {
     lang = locale;
     hit.length = 0;
@@ -570,8 +588,8 @@ export function createScene(
     const near = travel * fade(0.2, 4.1, t) * (1 - fade(30, 34, t));
     const position: [number, number, number] = [
       38 * near * Math.sin(t * 0.63),
-      near * (bottom + height * Math.min(1, growth) - 25),
-      D * (1 - 0.38 * near),
+      treeOnly ? 19 : near * (bottom + height * Math.min(1, growth) - 25),
+      treeOnly ? D / Math.min(1.2, w / k / 986) : D * (1 - 0.38 * near),
     ];
     const proj = (x: number, y: number, z: number) => {
       const s = D / (position[2] - z);
@@ -583,12 +601,23 @@ export function createScene(
       star(topX, topY, (52 + 3 * Math.sin(time * 3)) * mag, time, shine);
     }
     const [, ground] = proj(0, -482, 0);
-    if (ground > (-h / k) * 0.56) {
+    if (!treeOnly && ground > (-h / k) * 0.56) {
       const alpha = fade(-0.02, 0.08, growth) * (1 - fade(0.95, 1.05, fall));
       glow(0, ground, 462, "#e5984e", 0.37 * alpha, 29);
       glow(0, ground, 230, "#ffc47d", 0.49 * alpha, 7);
     }
     const cue = ambient == null || t < mature ? t : 31.6 + mod(et + 4.1, 15.8);
+    // Use the same clocks as the visible shells. Don't replay skipped
+    // explosions when jumping to another point in the timeline.
+    const elapsed = t - previous;
+    const step = t < finale ? cue - previousCue : elapsed;
+    previous = t;
+    previousCue = cue;
+    const firework: typeof shell = (...args) => {
+      const [x, , radius, age] = args;
+      if (sound && step < 0.5 && age >= 0 && age < step) sound.burst(x, radius);
+      shell(...args);
+    };
     if (t < 5.2 || returning) {
       const clock = returning ? dateInShow(t) : t;
       const bloom = fade(0.7, 2.85, clock) * (1 - fade(2.95, 5.2, clock));
@@ -626,7 +655,7 @@ export function createScene(
       if (growth > 0 && spot.event.id === highlightId)
         glow(x, y, 90, "#ffd57a", 0.24, 25);
     }
-    if (motion && t < finale) {
+    if (!treeOnly && motion && t < finale) {
       // Short-lived sparks peel away from a stroke. Reproject the contact
       // point onto the active camera plane, including while zooming.
       const unit = position[2] / D;
@@ -659,11 +688,16 @@ export function createScene(
         }
       }
     }
-    for (const [i, [st, x, y, r, c]] of skyBursts.entries())
-      firework(x, y, r, cue - st, c, 0.92, 0, 0, i);
+    if (!treeOnly)
+      for (const [i, [st, x, y, r, c]] of skyBursts.entries())
+        firework(x, y, r, cue - st, c, 0.92, 0, 0, i);
     if (t >= finale) {
       const stage: Array<() => void> = [];
-      for (const b of bursts) launch(b, t, stage);
+      for (const b of bursts) {
+        if (sound && b.hero && t >= b.t && t - b.t < elapsed)
+          sound.launch(b.x, b.fuse);
+        launch(b, t, stage, firework);
+      }
       for (const fun of stage) fun();
       // Stagger the side shells around the last launch, leaving the core readable.
       const span = Math.min(1.7, w / k / 1100);
@@ -765,7 +799,7 @@ export function createScene(
         growth,
         turn,
         fall,
-        sky: 1,
+        sky: treeOnly ? 0 : 1,
         finish,
         highlightId,
         flow: motion?.seconds ?? t,
@@ -783,6 +817,7 @@ export function createScene(
         ),
       },
       position,
+      treeOnly !== "particles",
     );
     if (record && t > 59.05) {
       g.save();

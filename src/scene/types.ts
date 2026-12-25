@@ -1,4 +1,5 @@
 import type { Motion } from "./motion";
+import type { TreeSound } from "./sound";
 import type { Language, Milestone } from "../data";
 export type Item = { event: Milestone; part: number };
 export type Level = { priority: number[]; items: Item[]; links: Milestone[] };
@@ -21,6 +22,8 @@ export interface Frame {
   orbit?: number | null;
   travel?: number;
   motion?: Motion;
+  sound?: TreeSound;
+  treeOnly?: "tree" | "particles";
 }
 export interface Burst {
   id: number;
