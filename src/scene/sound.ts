@@ -2,8 +2,9 @@ import winter from "../audio/winter.mp3";
 import launch from "../audio/launch.mp3";
 import peony from "../audio/peony.mp3";
 import willow from "../audio/willow.mp3";
+import warp from "../audio/warp.mp3";
 
-export function createSound(onError: () => void) {
+export function createSound(onError: () => void, opening: boolean) {
   const context = new AudioContext({ latencyHint: "interactive" });
   const events = new AbortController();
   const { signal } = events;
@@ -36,7 +37,7 @@ export function createSound(onError: () => void) {
 
   let paused = false;
   const buffers = new Map<string, AudioBuffer>();
-  for (const url of [winter, launch, peony, willow]) {
+  for (const url of [warp, winter, launch, peony, willow]) {
     load(url)
       .then((buffer) => {
         if (signal.aborted) return;
@@ -46,7 +47,10 @@ export function createSound(onError: () => void) {
           music.loop = true;
           music.connect(score);
           music.start();
-        } else buffers.set(url, buffer);
+        } else {
+          buffers.set(url, buffer);
+          if (url === warp && opening) fly();
+        }
       })
       .catch(() => {
         if (!signal.aborted) onError();
@@ -75,7 +79,8 @@ export function createSound(onError: () => void) {
     delay = 0,
   ) {
     const buffer = buffers.get(url);
-    if (!buffer || context.state !== "running" || paused) return;
+    if (!buffer || (url !== warp && (context.state !== "running" || paused)))
+      return;
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = rate;
@@ -83,16 +88,38 @@ export function createSound(onError: () => void) {
     level.gain.value = volume;
     const position = context.createStereoPanner();
     position.pan.value = Math.max(-0.86, Math.min(0.86, pan));
+    if (url === warp) {
+      position.pan.setValueAtTime(pan, context.currentTime);
+      position.pan.linearRampToValueAtTime(
+        -pan,
+        context.currentTime + 1.08 / rate,
+      );
+      position.pan.linearRampToValueAtTime(
+        0,
+        context.currentTime + 2.15 / rate,
+      );
+    }
     source.connect(level).connect(position).connect(effects);
     source.start(context.currentTime + delay);
   }
 
+  let lastFlight = -10;
+  function fly(soft = false) {
+    if (
+      !buffers.has(warp) ||
+      context.currentTime - lastFlight < (soft ? 2.7 : 0.4)
+    )
+      return;
+    lastFlight = context.currentTime;
+    play(warp, soft ? 0.31 : 0.88, soft ? 1.48 : 1, soft ? 0.65 : -0.75);
+  }
   let lastBurst = -1,
     lastLaunch = -1,
     lastMix = -1,
     lastSpeed = -1,
     mutedEffects = false;
   return {
+    fly,
     pause(value: boolean) {
       paused = value;
       if (paused) void context.suspend();
@@ -107,6 +134,7 @@ export function createSound(onError: () => void) {
       }
       // Moving through time changes the space around the notes, never their pitch.
       const speed = inSky ? 0 : Math.min(1, motion);
+      if (!moving && speed > 0.78) fly(true);
       if (Math.abs(speed - lastSpeed) > 0.015) {
         reflection.gain.setTargetAtTime(speed * 0.25, now, 0.12);
         lastSpeed = speed;
@@ -130,12 +158,20 @@ export function createSound(onError: () => void) {
       // Larger shells have a longer rolling decay. Closely spaced breaks
       // share headroom instead of stacking full-volume transients.
       const now = context.currentTime;
-      const large = radius > 222;
+      const large = radius > 222 || (radius > 156 && Math.random() < 0.46);
       const gain =
-        (now - lastBurst < 0.18 ? 0.32 : 0.7) * Math.min(1.2, radius / 205);
+        (now - lastBurst < 0.18 ? 0.23 : 0.52) * Math.min(1.35, radius / 205);
       lastBurst = now;
-      const rate = 1.23 - radius / 840 + 0.1 * (Math.random() - 0.5);
+      const rate = 1.2 - radius / 720 + 0.24 * (Math.random() - 0.5);
       play(large ? willow : peony, gain, rate, x / 490, 0.045);
+      if (radius > 155)
+        play(
+          willow,
+          gain * 0.14,
+          rate * 0.69,
+          -x / 630,
+          0.21 + Math.random() * 0.12,
+        );
     },
     dispose() {
       events.abort();

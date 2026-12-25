@@ -102,12 +102,9 @@ export function makeHelix(
     }
     spots.push({
       event,
-      part,
       angle,
       ratio,
-      size,
       kind,
-      width: width * tau,
       r: radius(ratio) * (kind === 1 ? 0.83 : 1.016),
     });
   }

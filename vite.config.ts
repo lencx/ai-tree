@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [react(), tailwind()],
   build: {
     target: "es2023",
+    // Keep CJK glyph ranges independently cacheable in the card studio.
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
     rolldownOptions: {
       output: {
         codeSplitting: {

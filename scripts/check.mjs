@@ -22,6 +22,12 @@ try {
     // Sample the final Web Audio mix without recording the user's device.
     await page.addInitScript(() => {
       const connect = AudioNode.prototype.connect;
+      const start = AudioBufferSourceNode.prototype.start;
+      window.notes = [];
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        window.notes.push(this.buffer?.duration);
+        return start.apply(this, args);
+      };
       AudioNode.prototype.connect = function (target, ...args) {
         if (target === this.context.destination) {
           window.meter = this.context.createAnalyser();
@@ -69,6 +75,10 @@ try {
         return data.some((sample) => Math.abs(sample) > 0.015);
       });
     assert.equal(await sound.getAttribute("aria-pressed"), "true");
+    assert.equal(
+      await page.getByText(/Replay with sound|播放有声开场/).count(),
+      0,
+    );
     await page.locator("#present").click();
     await audioState("running");
     await hearSound();
@@ -77,12 +87,16 @@ try {
       await page.locator("#view").click();
       await page.locator('[data-mode="' + mode + '"]').click();
       await page.locator('main[data-view="' + mode + '"]').waitFor();
+      await page.waitForFunction(
+        (value) => new URL(location.href).searchParams.get("view") === value,
+        mode,
+      );
     };
     await show("compact");
     assert(await page.locator("#scale").isVisible());
     assert(await page.locator("#spot").isHidden());
     await shot("compact");
-    for (const mode of ["cinema", "tree", "particles"]) {
+    for (const mode of ["cinema", "tree", "particles", "globe", "floating"]) {
       await page.keyboard.press("h");
       await page.locator('main[data-view="' + mode + '"]').waitFor();
       assert(await page.locator(".toolbar").isHidden());
@@ -96,17 +110,41 @@ try {
     assert(await page.locator("#scale").isHidden());
     await page.keyboard.press("Escape");
     await page.locator("#scale").waitFor();
+    await page.waitForFunction(
+      () => !new URL(location.href).searchParams.has("view"),
+    );
+    await page.locator("#globe").click();
+    await page.locator('main[data-view="floating"]').waitFor();
+    await page.mouse.move(90, 160);
+    await page.locator('.globe-controls [data-globe="globe"]').click();
+    await page.locator('main[data-view="globe"]').waitFor();
+    await page.locator(".globe-controls > button").click();
     await show("particles");
     if (name === "mobile") await page.touchscreen.tap(56, 192);
     else await page.mouse.click(56, 192);
+    await page.waitForTimeout(1000);
+    assert(await page.locator("#scale").isHidden());
+    await page.mouse.move(110, 250);
+    await page.mouse.down();
+    await page.waitForTimeout(750);
+    await page.mouse.up();
     await page.locator("#scale").waitFor();
     assert.equal(await stamp(), "2026-12-23");
     await page.locator("#origin").click();
     await page.waitForTimeout(375);
     assert((await stamp()) < "1950");
     await shot("early");
-    await page.locator("#travel").click();
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(100);
     const date = await stamp();
+    await page.mouse.click(width * 0.62, height * 0.46);
+    await page.waitForTimeout(380);
+    assert.equal(await stamp(), date);
+    assert.equal(
+      await page.locator("#travel").getAttribute("aria-label"),
+      "Time travel",
+    );
+    await shot("dawn");
     const box = await page.locator("#scale").boundingBox();
     const x = width / 2,
       y = box.y + 20;
@@ -123,6 +161,15 @@ try {
         "2026-12-23",
     );
     assert.equal(await stamp(), "2026-12-23");
+    await page.waitForTimeout(380);
+    const before = await page.evaluate(() => window.notes.length);
+    await page.mouse.click(width * 0.74, height * 0.28);
+    await page.waitForFunction((n) => window.notes.length > n, before);
+    assert.equal(await stamp(), "2026-12-23");
+    assert.equal(
+      await page.locator("#travel").getAttribute("aria-label"),
+      "Time travel",
+    );
     await page.mouse.move(width / 2, height / 2);
     await page.mouse.down();
     await page.mouse.move(width / 2 + 114, height / 2, { steps: 5 });
@@ -236,6 +283,19 @@ try {
     assert((await options.locator("a").count()) > 1);
     await search.click();
     await options.waitFor({ state: "hidden" });
+    for (const query of [
+      "o3 preview",
+      "o3 预告",
+      "o3-mini preview",
+      "DeepSeek LLM",
+      "DeepSeek Coder",
+      "QwQ-32B-Preview",
+      "DeepSeek-V4-Pro GA",
+      "GPT-5.6 Sol Preview",
+    ]) {
+      await search.fill(query);
+      assert.equal(await page.locator("article").count(), 1, query);
+    }
     await search.fill("");
     await page.getByRole("button", { name: "Papers", exact: true }).click();
     await page
@@ -255,7 +315,7 @@ try {
     await page.getByRole("combobox", { name: "All years" }).click();
     await page.getByRole("option", { name: "2025", exact: true }).click();
     await search.fill("DeepSeek-R1");
-    assert((await page.locator("article").count()) > 1);
+    assert.equal(await page.locator("article").count(), 1);
     await page.getByRole("dialog").getByText("中文", { exact: true }).click();
     assert.equal(
       await language.evaluate((el) => getComputedStyle(el).outlineStyle),
@@ -263,13 +323,15 @@ try {
     );
     assert.equal(await search.inputValue(), "DeepSeek-R1");
     await shot("search");
-    assert(
-      await page
-        .locator(
-          'article a[href="https://huggingface.co/deepseek-ai/DeepSeek-R1"]',
-        )
-        .count(),
-    );
+    const weights = resource("huggingface");
+    if (name === "mobile") await weights.tap();
+    else await weights.hover();
+    for (const suffix of ["DeepSeek-R1", "DeepSeek-R1-0528"])
+      await options
+        .locator('a[href="https://huggingface.co/deepseek-ai/' + suffix + '"]')
+        .waitFor();
+    await search.click();
+    await options.waitFor({ state: "hidden" });
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByText("导出 CSV", { exact: false }).click(),
@@ -354,6 +416,73 @@ try {
       await page.evaluate(() => localStorage.getItem("ai-tree:sound")),
       "on",
     );
+    await page.locator("#share").click();
+    const preview = page.locator(".card-stage canvas[data-ready=true]");
+    await preview.waitFor();
+    await audioState("suspended");
+    const nickname = page.locator(".card-person input").first();
+    await nickname.fill("Winter · 冬");
+    await page.locator("#card-lang").click();
+    await page
+      .locator(".card-stage canvas[data-ready=true][lang=zh]")
+      .waitFor();
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    assert.equal(await nickname.inputValue(), "Winter · 冬");
+    const overlay = page.locator("#card-fireworks");
+    await page.locator("[data-style=globe]").click();
+    assert.equal(await overlay.isChecked(), false);
+    assert.equal(
+      await page.locator("[data-effect=snow]").getAttribute("aria-pressed"),
+      "true",
+    );
+    await page.locator("[data-format=square]").click();
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector(".card-stage canvas");
+      return canvas?.width === 1440 && canvas.height === 1440;
+    });
+    await shot("globe-card");
+    await page.locator('.studio [data-globe="floating"]').click();
+    await page
+      .locator('.studio [data-globe="floating"][aria-pressed=true]')
+      .waitFor();
+    await shot("floating-card");
+    await page.locator("[data-style=aurora]").click();
+    await overlay.check();
+    await page.locator("[data-effect=snow]").click();
+    assert(await overlay.isChecked());
+    await overlay.uncheck();
+    await page.locator("#shuffle").click();
+    await preview.waitFor();
+    assert.equal(
+      await page.locator("[data-effect=snow]").getAttribute("aria-pressed"),
+      "false",
+    );
+    await page.locator("[data-style=nova]").click();
+    assert.equal(await overlay.isChecked(), false);
+    await overlay.check();
+    await page.locator("[data-font=script]").click();
+    await preview.waitFor();
+    assert(
+      await page.evaluate(() =>
+        document.fonts.check('400 72px "Ma Shan Zheng"', "冬"),
+      ),
+    );
+    await page.locator("[data-format=landscape]").click();
+    await page.waitForFunction(
+      () => document.querySelector(".card-stage canvas")?.width === 1920,
+    );
+    await shot("share");
+    const [saved] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator(".save-card").click(),
+    ]);
+    const image = fs.readFileSync(await saved.path());
+    assert.equal(image.toString("ascii", 1, 4), "PNG");
+    assert.equal(image.readUInt32BE(16), 1920);
+    assert.equal(image.readUInt32BE(20), 1080);
+    await page.keyboard.press("Escape");
+    await page.locator(".studio").waitFor({ state: "detached" });
+    await audioState("running");
     assert.deepEqual(errors, []);
     console.log(name, "passed", page.url());
     await page.close();

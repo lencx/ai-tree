@@ -4,6 +4,7 @@ import {
   Clapperboard,
   Layers,
   PanelsTopLeft,
+  Orbit,
   Sparkles,
   TreePine,
   Watch,
@@ -12,6 +13,7 @@ import {
 import { useEffect, useState } from "react";
 import { copy, type Language } from "./data";
 import { views, type View } from "./scene/controller";
+import { GlobeIcon } from "./GlobeMode";
 
 const choices: Record<View, [LucideIcon, string, string]> = {
   full: [PanelsTopLeft, "Full interface", "完整界面"],
@@ -19,6 +21,8 @@ const choices: Record<View, [LucideIcon, string, string]> = {
   cinema: [Clapperboard, "Scene only", "纯画面 · 保留烟花"],
   tree: [TreePine, "Tree with names", "黑底圣诞树 · 保留名称"],
   particles: [Sparkles, "Particles only", "黑底圣诞树 · 只留粒子"],
+  globe: [GlobeIcon, "Globe · Stardust", "水晶球 · 星尘底座"],
+  floating: [Orbit, "Floating globe", "悬浮水晶球"],
 };
 
 export function Views({
@@ -74,8 +78,8 @@ export function Views({
             })}
             <Popover.Description className="mt-1 border-t border-white/10 px-2.5 pt-2 pb-1 text-xs leading-5 text-slate-400">
               {tr(
-                "Tap the scene or press Esc to return.",
-                "清屏后轻点画面或按 Esc 恢复。",
+                "Long press or press Esc to return.",
+                "清屏后长按画面或按 Esc 恢复。",
               )}
             </Popover.Description>
           </Popover.Popup>

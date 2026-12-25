@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { palette } from "./palette";
 
 // A procedural radiance field for the light inside the tree. Each instance is a
 // world-space ellipsoid. We project its three axes through the camera Jacobian,
@@ -37,6 +38,7 @@ export function makeSplats(
    attribute vec4 seed;
    uniform vec2 viewport;
    uniform float growth,flow,turn,twist,fall,finish,thrust,sky;
+   ${palette}
    varying vec2 q;
    varying vec3 color;
    const float tau=6.283185307;
@@ -93,6 +95,9 @@ export function makeSplats(
        sigma=vec3(2.+seed.y*4.,3.6+thrust*6.,3.);
        hue=mix(vec3(.4,.83,1.),vec3(1.,.73,.33),seed.z);
        opacity=.20*flicker*(1.-finish);
+     }
+     if(layer<12.) {
+       if(variant>0.)hue=mix(hue,spectral(variant+h*.56+flow*.027),layer<8.?.16:.54);
      }
      vec3 radial=vec3(sin(theta),0.,cos(theta));
      vec3 tangent=normalize(vec3(cos(theta),pitch,-sin(theta)));

@@ -2,28 +2,47 @@ import {
   ArrowRightToLine,
   ArrowLeftToLine,
   ArrowUpRight,
-  History,
+  createLucideIcon,
   Languages,
   Maximize,
   Orbit,
   Pause,
   RotateCcw,
+  Share2,
   Sparkles,
   TreePine,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { MarkGithubIcon } from "@primer/octicons-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { copy, eventsById, type Language, type Milestone } from "./data";
-import { attach, capture, type Hud } from "./scene/controller";
+import { attach, capture, isGlobe, views, type Hud } from "./scene/controller";
+import { GlobeControls, GlobeIcon } from "./GlobeMode";
 import { Archive, Detail } from "./timeline/Archive";
 import { posAt, endTime } from "./timeline/scale";
 import { Views } from "./Views";
 
+const TimelineList = createLucideIcon("TimelineList", [
+  ["path", { d: "M5 6v4m0 4v4", key: "axis" }],
+  ["circle", { cx: "5", cy: "4", r: "1.8", key: "start" }],
+  ["circle", { cx: "5", cy: "12", r: "1.8", key: "middle" }],
+  ["circle", { cx: "5", cy: "20", r: "1.8", key: "end" }],
+  ["path", { d: "M11 4h10M11 12h7M11 20h10", key: "entries" }],
+]);
+
 const params = new URLSearchParams(location.search);
 const initial = params.get("lang") === "zh" ? "zh" : "en";
+const initialView = views.find((v) => v === params.get("view")) ?? "full";
 const record = params.has("capture");
+const CardStudio = lazy(() => import("./cards/CardStudio"));
 const soundKey = "ai-tree:sound";
 function initialSound(): "on" | "off" {
   try {
@@ -52,6 +71,12 @@ export default function App() {
   }
   const [archive, setArchive] = useState(false),
     [selected, select] = useState<Milestone | null>(null);
+  const [cards, setCards] = useState<boolean | null>(null);
+  const captureCard = useCallback(
+    (seed: number, language: Language) =>
+      engine.current!.cardArt(seed, language),
+    [],
+  );
   const [{ marker, playing, ended, fireworks, failed, view }, hud] =
     useState<Hud>({
       marker: eventsById[44],
@@ -59,7 +84,7 @@ export default function App() {
       ended: false,
       fireworks: false,
       failed: false,
-      view: "full",
+      view: initialView,
     });
   const tr = copy(lang);
   const toggleLanguage = () => setLang((l) => (l === "en" ? "zh" : "en"));
@@ -71,7 +96,7 @@ export default function App() {
       rail.current!,
       initial,
       hud,
-      select,
+      initialView,
     );
     engine.current = app;
     return () => {
@@ -86,16 +111,20 @@ export default function App() {
     engine.current?.setLanguage(lang);
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
     document.title =
-      copy(lang)("AI Tree · A history of AI", "智能之树 · 人工智能年表") +
+      copy(lang)("AI Tree · A history of AI", "智慧树 · 人工智能年表") +
       " · 1928–2026";
+  }, [lang]);
+  useEffect(() => {
     const url = new URL(location.href);
     if (lang === "zh") url.searchParams.set("lang", "zh");
     else url.searchParams.delete("lang");
+    if (view === "full") url.searchParams.delete("view");
+    else url.searchParams.set("view", view);
     history.replaceState(null, "", url);
-  }, [lang]);
+  }, [lang, view]);
   useEffect(
-    () => engine.current?.block(archive || !!selected),
-    [archive, selected],
+    () => engine.current?.block(archive || !!selected || !!cards),
+    [archive, selected, cards],
   );
   const languageProps = { lang, toggleLanguage };
   function pick(e: Milestone) {
@@ -124,7 +153,7 @@ export default function App() {
             <div className="flex items-center gap-2.5 text-[#ffe1a0]">
               <TreePine size={26} strokeWidth={1.6} />
               <h1 className="font-serif text-2xl tracking-tight text-[#fff5dd] sm:text-[30px]">
-                {tr("AI Tree", "智能之树")}
+                {tr("AI Tree", "智慧树")}
               </h1>
               <span className="ml-2 hidden border-l border-white/20 pl-4 font-mono text-[11px] tracking-wider text-slate-300 sm:block">
                 1928 — 2026
@@ -157,11 +186,29 @@ export default function App() {
                 {audible ? <Volume2 size={19} /> : <VolumeX size={19} />}
               </button>
               {!failed && (
+                <button
+                  id="globe"
+                  aria-label={tr("Snow globe", "水晶球")}
+                  onClick={() => engine.current?.setView("floating")}
+                >
+                  <GlobeIcon size={21} strokeWidth={1.8} />
+                </button>
+              )}
+              {!failed && (
                 <Views
                   lang={lang}
                   view={view}
                   change={(v) => engine.current?.setView(v)}
                 />
+              )}
+              {!failed && (
+                <button
+                  id="share"
+                  aria-label={tr("Share card", "分享卡片")}
+                  onClick={() => setCards(true)}
+                >
+                  <Share2 size={18} />
+                </button>
               )}
               <button
                 id="lang"
@@ -175,10 +222,17 @@ export default function App() {
                 aria-label={tr("Timeline", "年表")}
                 onClick={() => setArchive(true)}
               >
-                <History size={20} />
+                <TimelineList size={20} strokeWidth={1.8} />
               </button>
             </nav>
           </header>
+          {isGlobe(view) && (
+            <GlobeControls
+              lang={lang}
+              value={view}
+              change={(v) => engine.current?.setView(v)}
+            />
+          )}
           {fireworks && (
             <div className="sky-hint pointer-events-none absolute inset-x-0 text-center text-xs tracking-wide text-amber-100">
               {tr("Tap the sky to launch a firework", "点击夜空，放一束烟花")}
@@ -294,8 +348,8 @@ export default function App() {
             />
             <div className="hint absolute bottom-8 left-9 text-[11px] tracking-wide text-slate-400">
               {tr(
-                "Scroll through time · Drag to rotate · Select a name",
-                "滚动穿梭时间 · 拖动旋转 · 点击名称",
+                "Scroll through time · Drag to rotate · Space to pause",
+                "滚动穿梭时间 · 拖动旋转 · 空格暂停或播放",
               )}
             </div>
             {document.fullscreenEnabled && (
@@ -318,6 +372,16 @@ export default function App() {
             close={() => setArchive(false)}
             pick={pick}
           />
+          {cards !== null && (
+            <Suspense fallback={null}>
+              <CardStudio
+                open={cards}
+                lang={lang}
+                close={() => setCards(false)}
+                capture={captureCard}
+              />
+            </Suspense>
+          )}
           <Detail
             {...languageProps}
             event={selected}

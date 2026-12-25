@@ -43,6 +43,7 @@ button {
 }
 .topbar {
   padding-top: max(18px, env(safe-area-inset-top));
+  white-space: nowrap;
 }
 .pill {
   display: inline-flex;
@@ -236,7 +237,7 @@ button {
   justify-content: center;
   gap: 4px;
 }
-@media (max-width: 420px) {
+@media (max-width: 450px) {
   .topbar {
     padding-inline: 12px;
   }
@@ -268,13 +269,10 @@ button {
     0 0 16px #000;
 }
 .toolbar {
-  padding: 3px;
-  background: #09121ab5;
-  border: 1px solid #ffe9b429;
-  box-shadow: 0 2px 30px #0003;
-  border-radius: 24px;
-  backdrop-filter: blur(14px);
   color: #f5ebd8;
+}
+.toolbar svg {
+  filter: drop-shadow(0 1px 3px #000a);
 }
 .toolbar > * {
   display: grid;
@@ -292,7 +290,6 @@ button {
     [aria-expanded="true"]
   ) {
   color: #ffe39a;
-  background: #fcebba14;
 }
 .toolbar > *::after {
   content: attr(aria-label);
@@ -324,13 +321,74 @@ button {
     height: 42px;
   }
 }
-@media (max-width: 365px) {
+@media (max-width: 420px) {
   .toolbar > * {
-    width: 35px;
+    width: 37px;
+  }
+}
+@media (max-width: 382px) {
+  .toolbar > * {
+    width: min(35px, 10vw);
   }
   .topbar > div > svg {
     display: none;
   }
+}
+.globe-controls,
+.globe-choices,
+.globe-controls button,
+.globe-choices button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.globe-controls {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #cdefff24;
+  background: #081421db;
+  padding: 4px;
+  border-radius: 28px;
+  transition: opacity 0.32s ease;
+}
+.globe-controls[data-idle="true"]:not(:has(:focus-visible)) {
+  pointer-events: none;
+  opacity: 0;
+}
+.globe-controls button,
+.globe-choices button {
+  white-space: nowrap;
+  border-radius: 22px;
+  min-height: 35px;
+  padding: 0 13px;
+  color: #d5e8f9;
+  font-size: 13px;
+}
+.globe-controls > button {
+  width: 36px;
+  padding: 0;
+}
+.globe-choices button[aria-pressed="true"] {
+  color: #ffebb9;
+  background: #f0c98521;
+}
+.globe-controls button:hover,
+.globe-choices button:hover {
+  color: #fff;
+}
+.card-fields .globe-choices {
+  margin: 10px 0;
+  border-radius: 11px;
+  background: #050d14;
+  padding: 3px;
+}
+.card-fields .globe-choices button {
+  flex: 1;
+  border-radius: 8px;
+  min-height: 31px;
 }
 .view-options {
   min-width: 238px;
@@ -382,7 +440,13 @@ button {
   height: 17px;
 }
 /* Keep the ruler measurable while its controls are hidden. */
-:is([data-view="cinema"], [data-view="tree"], [data-view="particles"])
+:is(
+    [data-view="cinema"],
+    [data-view="tree"],
+    [data-view="particles"],
+    [data-view="globe"],
+    [data-view="floating"]
+  )
   :is(.topbar, .marker, .foot, .sky-hint) {
   visibility: hidden;
 }

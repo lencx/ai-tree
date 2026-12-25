@@ -1,0 +1,403 @@
+@import "@fontsource-variable/space-grotesk/wght.css";
+@import "@fontsource-variable/fraunces/wght.css";
+@import "@fontsource-variable/fraunces/wght-italic.css";
+@import "@fontsource/great-vibes/latin-400.css";
+@import "@fontsource/ma-shan-zheng/400.css";
+@import "@fontsource/cinzel/latin-400.css";
+@import "@fontsource/zcool-xiaowei/400.css";
+@import "@fontsource/caveat/latin-400.css";
+@import "@fontsource/long-cang/400.css";
+
+.studio {
+  --stroke: #ffffff1c;
+  position: fixed;
+  inset: 0;
+  z-index: 42;
+  margin: auto;
+  display: grid;
+  width: min(1040px, 95vw);
+  height: min(740px, 94dvh);
+  grid-template-columns: minmax(0, 1fr) 418px;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #0d161f;
+  border-radius: 22px;
+  color: #faf3e2;
+  overflow: hidden;
+  box-shadow: 0 24px 110px #000a;
+  outline: none;
+  font-size: 14px;
+  color-scheme: dark;
+}
+.studio > header,
+.studio footer > div,
+.card-meta,
+.card-options,
+.studio button,
+.card-meta label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.studio button {
+  justify-content: center;
+}
+.studio > header {
+  grid-column: 2;
+  justify-content: space-between;
+  padding: 21px 24px 12px 26px;
+}
+.studio h2 {
+  font:
+    600 26px/1.24 "Fraunces Variable",
+    "Songti SC",
+    serif;
+}
+.studio > header button {
+  width: 36px;
+  height: 36px;
+  color: #cedce4;
+}
+.studio > header :is(#shuffle, #card-lang) {
+  width: auto;
+  padding: 0 5px;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.studio > header #shuffle {
+  margin-left: auto;
+  color: #95ead8;
+}
+.card-stage {
+  display: grid;
+  grid-area: 1/1/3/2;
+  place-items: center;
+  position: relative;
+  background: radial-gradient(ellipse at 50% 40%, #193142, #060c12 74%);
+  padding: 38px 32px 62px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.card-stage canvas {
+  width: auto;
+  height: auto;
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  box-shadow: 0 22px 54px #0008;
+  transition: opacity 0.25s;
+}
+.card-stage canvas[data-ready="false"] {
+  opacity: 0.45;
+}
+.card-size,
+.card-loading {
+  position: absolute;
+  color: #a7bac7;
+  text-align: center;
+}
+.card-size {
+  bottom: 22px;
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  font-variant-numeric: tabular-nums;
+}
+.studio-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  grid-column: 2;
+}
+.card-fields {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 26px 16px;
+  scrollbar-width: thin;
+}
+.card-options {
+  background: #050d14;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 11px;
+}
+.card-options button {
+  flex: 1;
+  padding: 7px 8px;
+  font:
+    500 14px/1.4 "Space Grotesk Variable",
+    sans-serif;
+  color: #aabccb;
+  border-radius: 8px;
+}
+.card-options button[aria-pressed="true"] {
+  background: #253340;
+  color: #ffe2a7;
+}
+.card-options i {
+  width: 11px;
+  height: 14px;
+  border: 1.5px solid;
+  border-radius: 2px;
+}
+.card-options button[data-format="square"] i {
+  height: 13px;
+  width: 13px;
+}
+.card-options button[data-format="landscape"] i {
+  height: 10px;
+  width: 16px;
+}
+.card-gallery {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 15px 0 12px;
+}
+.card-gallery button {
+  flex-direction: column;
+  color: #b4c4d2;
+  font-size: 10px;
+  gap: 6px;
+}
+.card-gallery canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  outline: 1px solid var(--stroke);
+}
+.card-gallery button[aria-pressed="true"] canvas {
+  outline: 2px solid #ffe2a1;
+  outline-offset: 2px;
+}
+.card-gallery button[aria-pressed="true"] {
+  color: #ffe2a1;
+}
+.weather-choices {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) 66px;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.fireworks-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #b4c4d2;
+  border-left: 1px solid var(--stroke);
+  cursor: pointer;
+}
+.fireworks-toggle input {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  width: 29px;
+  height: 16px;
+  padding: 2px;
+  background: #405366;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.fireworks-toggle input:before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: #e5edf4;
+  border-radius: 50%;
+}
+.fireworks-toggle input:checked {
+  background: #95ead8;
+}
+.fireworks-toggle input:checked:before {
+  transform: translateX(13px);
+  background: #142834;
+}
+.fireworks-toggle input:focus-visible {
+  outline: 2px solid #ffde9f;
+  outline-offset: 3px;
+}
+.weather-choices button {
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 0 5px;
+  border-radius: 9px;
+  font-size: 11px;
+  color: #b4c4d2;
+}
+.weather-choices button[aria-pressed="true"] {
+  color: #97efdb;
+  background: #83edd414;
+}
+.font-choices button {
+  min-width: 0;
+  white-space: nowrap;
+  height: 35px;
+  padding: 3px;
+  font-weight: 400;
+}
+.font-choices :is([data-font="script"], [data-font="sketch"]) {
+  font-size: 21px;
+}
+.card-person {
+  display: grid;
+  gap: 0 10px;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+.card-person label:last-child {
+  grid-column: 1/-1;
+}
+.card-person label {
+  display: grid;
+  gap: 6px;
+  margin-top: 11px;
+  font-size: 13px;
+  color: #d4dce3;
+}
+.card-person :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #ffffff24;
+  border-radius: 9px;
+  background: #080f17;
+  font-size: 15px;
+  color: #fff6df;
+  caret-color: #87f1d9;
+  resize: none;
+}
+.card-person :is(input, textarea):focus {
+  outline: none;
+  border-color: #80dace;
+}
+.card-person :is(input, textarea)::placeholder {
+  color: #8ca1b2;
+}
+.card-meta {
+  justify-content: space-between;
+  font-size: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.card-meta input {
+  accent-color: #ffdc91;
+  width: 15px;
+  height: 15px;
+}
+.card-meta .card-options button {
+  font-size: 12px;
+  padding: 6px 8px;
+  white-space: nowrap;
+  gap: 5px;
+}
+.studio footer {
+  flex: none;
+  padding: 12px 26px 22px;
+  border-top: 1px solid var(--stroke);
+}
+.studio footer p {
+  color: #a2b6c7;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+.studio footer button {
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid #ffffff30;
+  border-radius: 12px;
+}
+.studio footer .save-card {
+  background: #ffdfa3;
+  color: #141a20;
+  flex: 1;
+  font-weight: 600;
+}
+.studio footer button:disabled {
+  opacity: 0.48;
+}
+.studio button:not(:disabled):hover {
+  filter: brightness(1.12);
+}
+@media (max-width: 800px) {
+  .studio {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 34dvh) minmax(0, 1fr);
+  }
+  .studio > header {
+    grid-area: 1/1;
+    padding: max(8px, env(safe-area-inset-top)) 14px 8px 18px;
+  }
+  .studio h2 {
+    font-size: 21px;
+  }
+  .studio > header :is(#shuffle, #card-lang) {
+    font-size: 12px;
+    padding: 0 2px;
+  }
+  .card-stage {
+    grid-area: 2/1;
+    padding: 10px 16px;
+  }
+  .card-size {
+    display: none;
+  }
+  .studio-panel {
+    grid-area: 3/1;
+  }
+  .card-fields {
+    padding: 12px 17px 16px;
+  }
+  .card-person :is(input, textarea) {
+    font-size: 16px;
+  }
+  .card-gallery {
+    margin: 14px 0 6px;
+    gap: 6px;
+  }
+  .card-gallery button {
+    font-size: 10px;
+  }
+  .card-gallery canvas {
+    max-width: 58px;
+  }
+  .studio footer {
+    padding: 8px 16px max(12px, env(safe-area-inset-bottom));
+  }
+  .studio footer p {
+    margin-bottom: 7px;
+    font-size: 11px;
+  }
+  .studio footer button {
+    height: 41px;
+  }
+}
+@media (max-width: 350px) {
+  .studio > header #card-lang svg {
+    display: none;
+  }
+  .studio > header {
+    gap: 4px;
+    padding-inline: 12px 8px;
+  }
+  .studio h2 {
+    font-size: 18px;
+  }
+  .font-choices [data-font="classic"] {
+    font-size: 12px;
+  }
+}
+@media (max-height: 580px) and (max-width: 800px) {
+  .studio {
+    grid-template-rows: auto 22dvh minmax(0, 1fr);
+  }
+  .studio footer p {
+    margin: 0;
+    font-size: 10px;
+  }
+}

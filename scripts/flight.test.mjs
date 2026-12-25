@@ -10,6 +10,7 @@ import {
   traceFlight,
 } from "../src/scene/flight.ts";
 import {
+  figures,
   patterns,
   shapeBurst,
   shuffledPatterns,
@@ -69,11 +70,14 @@ function seeded() {
   let n = 123;
   return () => ((n = Math.imul(n, 1664525) + 1013904223) >>> 0) / 2 ** 32;
 }
-test("each shuffled sequence includes all shapes once and is repeatable for capture", () => {
+test("traditional shells dominate the sequence and capture is repeatable", () => {
   const bag = shuffledPatterns(seeded());
   assert.deepEqual(new Set(bag), new Set(patterns));
   assert.deepEqual(bag, shuffledPatterns(seeded()));
   assert.notDeepEqual(bag, patterns);
+  assert(bag.slice(0, 4).every((p) => !figures.includes(p)));
+  assert.equal(bag.filter((p) => figures.includes(p)).length, bag.length / 9);
+  for (let i = 1; i < bag.length; i++) assert.notEqual(bag[i], bag[i - 1]);
 });
 test("all shapes scatter in depth with balanced impulses and finite trajectories", () => {
   for (const mode of patterns)

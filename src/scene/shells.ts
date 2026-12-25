@@ -125,6 +125,7 @@ export function createShells(
     const head = Math.min(life, t),
       back = Math.max(0, t - tail);
     const strobe = effect === "strobe";
+    const bead = effect === "bead";
     const glitter = effect === "glitter";
     const flicker = strobe
       ? 0.18 + 0.82 * Math.cos(phase + (8 + phase) * t) ** 6
@@ -139,10 +140,17 @@ export function createShells(
         p.y,
         p.z,
         color,
-        ((strobe ? 15 : 10) + width) * variation,
+        ((strobe || bead ? 15 : 10) + width) * variation,
         light * flicker * 2.15,
       );
-      spark(p.x, p.y, p.z, warm, 5 + width * 0.55, light * flicker * 2.25);
+      spark(
+        p.x,
+        p.y,
+        p.z,
+        warm,
+        5 + width * 0.55,
+        light * flicker * (bead ? 1.2 : 2.25),
+      );
       if (phase < 1.05 && flicker > 0.62)
         spark(
           p.x,
@@ -164,7 +172,8 @@ export function createShells(
     }
     // Integrate brightness along past positions. After burnout the tail
     // recedes from the oldest end while the final point cools in place.
-    const power = mul * variation * (strobe ? 0.42 : glitter ? 0.84 : 0.92);
+    const power =
+      mul * variation * (bead ? 0.27 : strobe ? 0.42 : glitter ? 0.84 : 0.92);
     let x = p.x,
       y = p.y,
       z = p.z;

@@ -8,7 +8,9 @@ import {
 } from "./flight";
 import { burnTime, createShells } from "./shells";
 import { dateAt, endTime } from "../timeline/scale";
-import type { Item, Burst, Hit, Frame } from "./types";
+import { createDawn } from "./dawn";
+import { drawGlobeLights, drawGlobe, drawSnow, floatOffset } from "./globe";
+import type { Item, Burst, Frame } from "./types";
 import {
   makeLights,
   random,
@@ -123,9 +125,11 @@ export function createScene(
 ) {
   const g = ink.getContext("2d")!;
   const gpu = makeLights(web),
-    hit: Hit[] = [],
+    dawn = createDawn(gpu),
     cache = new Map<string, number[][]>();
   let k = 1,
+    globeUnit = 1,
+    globeCenter = -36,
     w = 1000,
     h = 1250,
     lang: Language = "en";
@@ -219,6 +223,11 @@ export function createScene(
     w = ink.width = Math.floor(width * dpr);
     h = ink.height = Math.floor(hh * dpr);
     k = Math.min(w / 997, h / (record ? 1210 : 1400));
+    // Leave the light pool clear of the temporary view selector. On tall
+    // phones the globe is width-limited and stays vertically centered.
+    const controls = Math.min(68, hh * 0.19) * dpr;
+    globeUnit = Math.min(w / 893, (h - controls) / 944) / k;
+    globeCenter = Math.min(-36, (h / 2 - controls) / (globeUnit * k) - 486);
     gpu.resize(w, h, k);
   }
   function text(
@@ -300,7 +309,6 @@ export function createScene(
     angle: number,
     color: string,
     alpha: number,
-    e: Milestone,
   ) {
     if (alpha < 0.05) return;
     g.save();
@@ -310,7 +318,6 @@ export function createScene(
     g.font = "bold " + size + "px " + F;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    const width = g.measureText(name).width;
     g.lineJoin = "round";
     g.lineWidth = 4;
     g.strokeStyle = "rgba(1,10,13,.87)";
@@ -320,8 +327,6 @@ export function createScene(
     g.shadowBlur = 8 * k;
     g.fillText(name, 0, 0);
     g.restore();
-    if (alpha > 0.47)
-      hit.push({ x, y, width: width + 6, height: size * 1.45, e });
   }
   function glyph(str: string, big: boolean) {
     const key = str + big;
@@ -486,7 +491,6 @@ export function createScene(
               0,
               palette[b.c],
               fade(0.0, 0.27, f) * (1 - fade(0, 0.08, dt)),
-              data[b.id],
             ),
           );
       }
@@ -534,7 +538,9 @@ export function createScene(
   }
   // Keep pointer-launched shells independent of the automatic finale.
   const extras: { x: number; y: number; start: number; index: number }[] = [];
-  let serial = 0;
+  let serial = 0,
+    currentUnit = 1,
+    currentY = 0;
   function lightSky(
     t: number,
     clientX: number,
@@ -542,8 +548,9 @@ export function createScene(
     sound?: Frame["sound"],
   ) {
     if (extras.length >= 6) extras.shift();
-    const x = ((clientX / innerWidth - 0.5) * w) / k;
-    const y = ((0.5 - clientY / innerHeight) * h) / k;
+    const x = (((clientX / innerWidth - 0.5) * w) / k) * currentUnit;
+    const y =
+      (((0.5 - clientY / innerHeight) * h) / k) * currentUnit + currentY;
     sound?.launch(x, apexTime(Math.max(135, y + 510), 2.6));
     extras.push({
       x,
@@ -553,7 +560,8 @@ export function createScene(
     });
   }
   let previous = 0,
-    previousCue = 0;
+    previousCue = 0,
+    previousEffect = 0;
   function draw({
     t,
     lang: locale,
@@ -567,9 +575,10 @@ export function createScene(
     motion,
     sound,
     treeOnly,
+    effectTime,
+    variant = 0,
   }: Frame) {
     lang = locale;
-    hit.length = 0;
     const cn = lang === "zh",
       et = ambient ?? t;
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -586,11 +595,26 @@ export function createScene(
     const turn = rotation + baseTurn;
     const D = gpu.distance;
     const near = travel * fade(0.2, 4.1, t) * (1 - fade(30, 34, t));
+    const floating = treeOnly === "floating";
+    const globe = treeOnly === "globe" || floating;
+    const lift = floating ? floatOffset(et) : 0;
+    const unit = globeUnit;
+    const center = globeCenter + lift;
     const position: [number, number, number] = [
       38 * near * Math.sin(t * 0.63),
-      treeOnly ? 19 : near * (bottom + height * Math.min(1, growth) - 25),
-      treeOnly ? D / Math.min(1.2, w / k / 986) : D * (1 - 0.38 * near),
+      globe
+        ? -64 + (center + 36) / 0.64
+        : treeOnly
+          ? 19
+          : near * (bottom + height * Math.min(1, growth) - 25),
+      globe
+        ? D / (0.64 * unit)
+        : treeOnly
+          ? D / Math.min(1.2, w / k / 986)
+          : D * (1 - 0.38 * near),
     ];
+    currentUnit = position[2] / D;
+    currentY = position[1];
     const proj = (x: number, y: number, z: number) => {
       const s = D / (position[2] - z);
       return [(x - position[0]) * s, (y - position[1]) * s, s];
@@ -626,34 +650,21 @@ export function createScene(
       star(centerX, centerY, 18 + 36 * bloom, time, bloom);
     }
     for (const spot of spots) {
+      if (spot.event.id !== highlightId || growth <= 0) continue;
       const theta =
         spot.angle +
         turn +
         (spot.kind === 2 ? Math.PI : spot.kind === 1 ? 0.21 : 0);
       const c = Math.cos(theta),
         s = Math.sin(theta);
-      if (
-        c < 0.36 ||
-        spot.ratio > 1 - fall ||
-        (spot.ratio > growth && spot.event.id !== highlightId)
-      )
-        continue;
+      if (c < 0.36 || spot.ratio > 1 - fall) continue;
       const y0 = bottom + spot.ratio * height + (spot.kind === 1 ? 19 : 0);
-      const [x, y, scale] = proj(
+      const [x, y] = proj(
         spot.r * s,
         y0 * cos - spot.r * c * sin,
         spot.r * c * cos + y0 * sin,
       );
-      if (spot.kind !== 1 || (growth > 0 && spot.event.id === highlightId))
-        hit.push({
-          x,
-          y,
-          width: scale * spot.r * spot.width * c,
-          height: scale * spot.size * 1.43,
-          e: spot.event,
-        });
-      if (growth > 0 && spot.event.id === highlightId)
-        glow(x, y, 90, "#ffd57a", 0.24, 25);
+      glow(x, y, 90, "#ffd57a", 0.24, 25);
     }
     if (!treeOnly && motion && t < finale) {
       // Short-lived sparks peel away from a stroke. Reproject the contact
@@ -688,7 +699,7 @@ export function createScene(
         }
       }
     }
-    if (!treeOnly)
+    if (!treeOnly && growth >= 1)
       for (const [i, [st, x, y, r, c]] of skyBursts.entries())
         firework(x, y, r, cue - st, c, 0.92, 0, 0, i);
     if (t >= finale) {
@@ -760,9 +771,14 @@ export function createScene(
           slot + 8,
         );
       }
+    }
+    if (effectTime !== undefined) {
+      const delta = effectTime - previousEffect;
+      previousEffect = effectTime;
+      dawn.draw(effectTime, growth, position, w / k, h / k);
       for (const b of extras) {
-        const age = t - b.start;
-        if (age < 0) continue;
+        const age = effectTime - b.start;
+        if (age < 0 || age > burnTime + 2) continue;
         const startY = Math.min(-510, b.y - 135);
         const fuse = apexTime(b.y - startY, 2.6);
         const v = launchVelocity(b.x * 0.28, b.y - startY, fuse, 2.6);
@@ -780,10 +796,12 @@ export function createScene(
             2.4 * (1 - i / 44),
           );
         }
-        firework(
+        const size = 207 + (b.index % 4) * 23;
+        if (age >= fuse && age - fuse < delta) sound?.burst(b.x, size);
+        shell(
           b.x,
           b.y,
-          207 + (b.index % 4) * 23,
+          size,
           age - fuse,
           b.index % 6,
           1.18,
@@ -800,6 +818,7 @@ export function createScene(
         turn,
         fall,
         sky: treeOnly ? 0 : 1,
+        variant,
         finish,
         highlightId,
         flow: motion?.seconds ?? t,
@@ -819,6 +838,12 @@ export function createScene(
       position,
       treeOnly !== "particles",
     );
+    if (globe) {
+      const cy = center * unit;
+      drawSnow(g, 0, cy, unit, et, rotation);
+      drawGlobe(g, 0, cy, unit, floating);
+      drawGlobeLights(g, 0, globeCenter * unit, unit, et, floating, rotation);
+    }
     if (record && t > 59.05) {
       g.save();
       g.resetTransform();
@@ -854,7 +879,7 @@ export function createScene(
         );
       } else
         text(
-          cn ? "智能之树" : "A TREE OF INTELLIGENCE",
+          cn ? "智慧树" : "AI Tree",
           0,
           -547,
           17,
@@ -868,22 +893,16 @@ export function createScene(
         );
     }
   }
-  function pick(clientX: number, clientY: number) {
-    const x = ((clientX / innerWidth - 0.5) * w) / k,
-      y = ((0.5 - clientY / innerHeight) * h) / k;
-    return hit
-      .filter(
-        (o) =>
-          Math.abs(o.x - x) < o.width * 0.5 &&
-          Math.abs(o.y - y) < o.height * 0.52,
-      )
-      .sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0]?.e;
-  }
   return {
     draw,
-    pick,
+    gather: dawn.gather,
+    clearEffects() {
+      extras.length = 0;
+      dawn.clear();
+    },
     lightSky,
     clearSky: () => {
+      dawn.clear();
       extras.length = 0;
       shuffle();
     },

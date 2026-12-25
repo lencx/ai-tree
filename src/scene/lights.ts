@@ -4,6 +4,7 @@ import * as T from "three";
 import { makeTrails } from "./trails";
 import { makeSplats } from "./splats";
 import { makeHelix } from "./helix";
+import { palette } from "./palette";
 export const TAU = Math.PI * 2,
   rows = 15,
   bottom = -333,
@@ -28,6 +29,7 @@ export const gold = [1, 0.69, 0.28],
   jade = [0.12, 1, 0.73],
   pink = [1, 0.15, 0.25];
 const vs = `
+${palette}
 attribute vec3 tint;
 attribute vec4 params;
 attribute float phase;
@@ -37,6 +39,7 @@ uniform float growth, fall, turn, scale, sky, finish;
 uniform float flow,twist,pointerX,pointerY,strength,rippleX,rippleY,rippleAge;
 void main(){
   float t=flow;
+  vec3 hue=tint;
   vec3 p=position;
   float size=params.x, h=params.y, type=params.z, a=params.w;
   float pulse=.5+.5*sin(phase*103.+t*(1.3+phase*3.2));
@@ -46,6 +49,16 @@ void main(){
     p.y=mod(p.y+860.-t*(3.+phase*29.),1720.)-860.;
     p.x+=14.*sin(t*.46+phase*33.);
     a*=flicker*sky*(1.-.94*finish);
+    if(phase>.57 && phase<.985 && variant>0.){
+      float u=fract(phase*172.3+.017*t);
+      float x=(u-.5)*3450.;
+      float band=floor(phase*5.);
+      float phi=u*11.+band*.95+variant+t*.25;
+      p=vec3(x,140.+185.*sin(phi)+sin(8.*u+t)*95.+position.y*.083,-390.+160.*cos(phi));
+      hue=spectral(u*.76+band*.22+variant+t*.031);
+      size=1.5+4.*fract(phase*315.7);
+      a*=smoothstep(.1,.83,growth)*(.2+.68*smoothstep(180.,750.,abs(x)));
+    }
     if(phase>.99){vStyle=1.;size*=2.;}
   }else if(type<1.5){
     // Light washes travel across the dust beneath the tree.
@@ -57,11 +70,17 @@ void main(){
     a*=.76+1.53*ring;
     a*=smoothstep(-.015,.12,growth)*flicker*sky*(1.-smoothstep(.91,1.16,fall));
     if(phase>.988){vStyle=1.;size*=3.;}
-  }else if(type<5.5){
+  }else if(type<5.5 || type>7.5){
+    bool branch=type>7.5;
     float theta=turn;
     float grain=sin(phase*593.+h*19.);
     float push=twist*(.1+h*.45);
-    if(type<2.5){
+    if(branch){
+      float sway=sin(1.25*t+position.y*.024+position.x*.013);
+      theta+=.009*sway+push*.34;
+      p.y+=1.35*sway;
+      hue=mix(hue,spectral(.32+.18*h+.15*sin(variant+t*.28)),.16);
+    }else if(type<2.5){
       // A slow inner eddy, with a faster, lighter population near its edges.
       theta+=t*(.088+phase*.13)+.28*sin(t*1.1+h*12.)+push;
       p.y+=8.*sin(t*(1.+phase)+phase*183.)+push*47.;
@@ -76,9 +95,13 @@ void main(){
       p.xz*=1.+.016*crest+.012*trail+.044*abs(push)*grain;
       p.y+=1.6*trail+2.9*crest*grain+push*(3.+12.*grain);
       size*=.94+.18*crest+.33*head*crest;
-      a*=.68+1.72*crest+.33*head+abs(push)*.56;
+      a*=(.82+1.24*crest+.31*head+abs(push)*.56)*(1.-.52*smoothstep(.54,1.,h));
     }
     float s=sin(theta),c=cos(theta);
+    if(variant>0.&&type<4.5) {
+      float shift=variant+.47*h+.026*t+.03*sin(h*21.+t);
+      hue=mix(hue,spectral(shift), type<2.5?.57:.14);
+    }
     p.xz=mat2(c,-s,s,c)*p.xz;
     // Start on a deep spiral. Each point contracts into its final place
     // in the cone according to its height and its own arrival time.
@@ -95,13 +118,17 @@ void main(){
     float back=smoothstep(-.28,.48,d);
     float lead=exp(-pow(abs(growth-h)*32.,2.))*(1.-step(1.,growth));
     p.xz*=1.+.009*lead;
-    if(type<2.5){
+    if(branch){
+      float edge=1.-smoothstep(.08,.76,abs(d));
+      a*=flicker*(.32+.76*edge+.16*back);
+      if(phase>.993){size*=4.;vStyle=1.;}
+    }else if(type<2.5){
       p.y+=3.*sin(phase*30.+t*1.6);
       a*=flicker*(.34+.66*back);
     }else if(type<3.5){
       a*=(.18+.82*back)*(.65+.55*flicker);
     }else if(type<4.5){
-      vStyle=1.;size*=(.58+.78*pulse)*(.4+.6*lock);
+      vStyle=1.;size*=(.58+.74*pulse)*(.4+.6*lock)*(1.-.36*h);
       a*=pow(pulse,3.)*(.18+back);
     }else{
       a*=(.32+.68*back)*(.45+pulse);
@@ -126,13 +153,12 @@ void main(){
     float front=smoothstep(-.3,.6,cos(angle));
     a*=tail*tail*(.1+front)*smoothstep(altitude-.018,altitude+.028,growth)
        *(1.-smoothstep(.95-altitude,1.04-altitude,fall))*smoothstep(.0,.03,altitude)
-       *(1.-smoothstep(.974,1.,altitude));
-    if(behind<.008){size*=1.64;vStyle=1.;}
+       *(1.-smoothstep(.88,.985,altitude));
+    if(behind<.008){size*=1.28;vStyle=1.;}
   }
   vec4 camera=modelViewMatrix*vec4(p,1.);
   // Interact in projected space so the cursor still lands on the particles
   // while the camera moves in and out. The type itself remains legible.
-  vec3 hue=tint;
   if((strength>.001||rippleAge<1.35)&&type>.5){
     float depth=max(.1,-camera.z/2600.);
     vec2 projected=camera.xy/depth;
@@ -183,7 +209,7 @@ export function makeLights(canvas: HTMLCanvasElement) {
   const distance = 2600;
   camera.position.z = distance;
   const uniforms = Object.fromEntries(
-    "t growth fall turn scale sky finish highlightId voyage thrust flow twist pointerX pointerY strength rippleX rippleY rippleAge"
+    "t growth fall turn scale sky finish highlightId voyage thrust flow twist pointerX pointerY strength rippleX rippleY rippleAge variant"
       .split(" ")
       .map((k) => [k, { value: 0 }]),
   );
@@ -195,11 +221,27 @@ export function makeLights(canvas: HTMLCanvasElement) {
       depthTest: false,
       vertexShader:
         "varying vec2 v;void main(){v=position.xy;gl_Position=vec4(position.xy,0.9999,1.);}",
-      fragmentShader: `varying vec2 v;uniform float sky,finish;
+      fragmentShader: `varying vec2 v;uniform float sky,finish,growth,flow;
+      ${palette}
     void main(){
       vec2 p=v;
       vec3 col=vec3(.006,.016,.036)+vec3(.013,.038,.049)*max(0.,1.-dot(p,p)*.77);
       col+=vec3(.00,.045,.048)*exp(-3.*dot(p-vec2(-.14,.08),p-vec2(-.14,.08)))*sky;
+      float dawn=1.-smoothstep(.54,1.,growth);
+      float horizon=abs(p.y+.61+.125*p.x*p.x);
+      vec3 night=vec3(.004,.009,.036)+vec3(.036,.076,.17)*exp(-2.7*horizon);
+      float firstLight=smoothstep(-.19,.54,growth);
+      night+=vec3(.38,.135,.057)*exp(-12.*horizon-1.65*p.x*p.x)*firstLight;
+      night+=vec3(.22,.055,.14)*exp(-4.6*horizon-1.5*p.x*p.x)*firstLight;
+      col=mix(col,night,dawn);
+      if(variant>0.){
+        float wave=p.x*3.2+variant+flow*.24;
+        float fold=sin(wave+sin(2.3*wave+flow*.14)*.31)*.31+.29;
+        float veil=abs(p.y-fold);
+        vec3 tint=spectral(variant+p.x*.41+flow*.02);
+        float sides=smoothstep(.09,.81,abs(p.x));
+        col+=tint*(.049+.105*sides)*exp(-veil*4.)*(1.-dawn)*(1.-smoothstep(.0,.7,finish));
+      }
       gl_FragColor=vec4(col*(1.-.8*finish),1.);
     }`,
     }),
@@ -255,7 +297,7 @@ export function makeLights(canvas: HTMLCanvasElement) {
       (0.08 + 0.82 * rnd()) * (1 - (0.78 * r) / 635),
     );
   }
-  for (let i = 0; i < 17800; i++) {
+  for (let i = 0; i < 8400; i++) {
     let h = rnd(),
       r = radius(h) * Math.sqrt(rnd()) + 10 * g(),
       a = rnd() * TAU,
@@ -270,7 +312,59 @@ export function makeLights(canvas: HTMLCanvasElement) {
       1.1 + 4.8 * rnd() ** 2,
       h,
       2,
-      0.16 + rnd() * 0.8,
+      0.12 + rnd() * 0.62,
+    );
+  }
+  // Arc the boughs out and slightly up at the tips. Fan each tuft in its
+  // local tangent plane to keep the silhouette soft from every angle.
+  for (let tier = 0; tier < rows; tier++) {
+    const h = tier / rows;
+    const count = Math.round(11 + radius(h) * 0.095);
+    for (let j = 0; j < count; j++) {
+      const a = (TAU * (j + rnd() * 0.5)) / count + tier * 2.4;
+      const length = 0.949 + 0.073 * rnd(),
+        base = h + 0.016 * g();
+      const sweep = g() * 0.14;
+      for (let needle = 0; needle < 40; needle++) {
+        const u = Math.sqrt(rnd()),
+          v = g();
+        const angle = a + sweep * u + v * (0.078 + 0.086 * h) * (1.19 - u);
+        const q = base + 0.054 * (1 - u) ** 2 + 0.018 * u ** 5 + 0.012 * g();
+        const rr = radius(q) * (0.67 + u * (length - 0.67)) + 2.7 * g();
+        const color =
+          rnd() < 0.045
+            ? gold
+            : u > 0.89 && rnd() > 0.56
+              ? cold
+              : rnd() > 0.6
+                ? jade
+                : [0.025, 0.52, 0.36];
+        add(
+          Math.sin(angle) * rr,
+          bottom + height * q,
+          Math.cos(angle) * rr,
+          color,
+          1.4 + 4.7 * rnd() ** 2,
+          q,
+          8,
+          0.26 + 0.84 * rnd(),
+        );
+      }
+    }
+  }
+  // Close the lower rim underneath the first turn even when its seam faces us.
+  for (let i = 0; i < 3100; i++) {
+    const a = TAU * rnd(),
+      r = radius(0) + 4 + 5 * g();
+    add(
+      Math.sin(a) * r,
+      bottom - 13 + g() * 4,
+      Math.cos(a) * r,
+      rnd() < 0.5 ? gold : warm,
+      2.2 + rnd() * 3.6,
+      0,
+      3,
+      0.23 + rnd() * 0.53,
     );
   }
   for (let i = 0; i < 29100; i++) {

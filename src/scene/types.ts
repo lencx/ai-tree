@@ -3,12 +3,11 @@ import type { TreeSound } from "./sound";
 import type { Language, Milestone } from "../data";
 export type Item = { event: Milestone; part: number };
 export type Level = { priority: number[]; items: Item[]; links: Milestone[] };
-export type Spot = Item & {
+export type Spot = {
+  event: Milestone;
   angle: number;
   ratio: number;
-  size: number;
   kind: number;
-  width: number;
   r: number;
 };
 export interface Frame {
@@ -23,7 +22,9 @@ export interface Frame {
   travel?: number;
   motion?: Motion;
   sound?: TreeSound;
-  treeOnly?: "tree" | "particles";
+  treeOnly?: "tree" | "particles" | "globe" | "floating";
+  effectTime?: number;
+  variant?: number;
 }
 export interface Burst {
   id: number;
@@ -37,11 +38,4 @@ export interface Burst {
   c: number;
   r: number;
   hero?: boolean;
-}
-export interface Hit {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  e: Milestone;
 }
