@@ -8,6 +8,31 @@ const events = fs
 const chronological = [...events].sort((a, b) => a.date.localeCompare(b.date));
 const ids = new Set();
 const projects = new Map();
+const names = new Map();
+function registerName(label, item) {
+  // Keep versions and variants such as "o3-mini". Fold release stages,
+  // dated checkpoint suffixes and differences in whitespace or hyphenation.
+  const key = label
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(
+      /(?:[ -](?:preview|ga|exp|paper|announcement|early access|(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|2\d(?:0[1-9]|1[0-2]))|(?:正式版|预告|预览版?|论文))$/iu,
+      "",
+    )
+    .replace(/[\s_‐‑–-]/gu, "");
+  const prev = names.get(key);
+  assert(
+    !prev || prev === item,
+    "Repeated name " +
+      label +
+      " on IDs " +
+      prev?.id +
+      " and " +
+      item.id +
+      ". Group release stages under updates.",
+  );
+  names.set(key, item);
+}
 function registerProject(key, item) {
   const owner = projects.get(key);
   assert(
@@ -20,6 +45,8 @@ for (const item of events) {
   assert(item.date && Number.isFinite(Date.parse(item.date)));
   assert(Number.isInteger(item.id) && item.id >= 0 && !ids.has(item.id));
   ids.add(item.id);
+  for (const label of [...item.en.labels, ...item.zh.labels])
+    registerName(label, item);
   const project =
     item.updates ||
     ["Products", "Frameworks & agents", "Tools & protocols"].includes(
@@ -34,7 +61,8 @@ for (const item of events) {
       );
     }
   }
-  let previous = item.date;
+  // A model announcement may precede the main release date.
+  let previous = "";
   const urls = new Set(
     [...item.links, item.github, item.modelCard].filter(Boolean),
   );
@@ -43,10 +71,17 @@ for (const item of events) {
     assert(
       update.date >= previous &&
         new URL(update.url).protocol === "https:" &&
-        !urls.has(update.url),
+        (!urls.has(update.url) || update.url.endsWith("/updates/")),
     );
     previous = update.date;
     urls.add(update.url);
+    if (update.secondUrl) {
+      assert(
+        new URL(update.secondUrl).protocol === "https:" &&
+          !urls.has(update.secondUrl),
+      );
+      urls.add(update.secondUrl);
+    }
     registerProject(update.en.toLowerCase(), item);
   }
   assert(item.links.length <= 2);
@@ -89,7 +124,7 @@ for (const locale of ["zh", "en"]) {
           "GitHub",
           "Hugging Face",
           "论文",
-          "项目进展",
+          "相关进展",
         ]
       : [
           "Date",
@@ -103,7 +138,7 @@ for (const locale of ["zh", "en"]) {
           "GitHub",
           "Hugging Face",
           "Paper",
-          "Project updates",
+          "Related milestones",
         ],
   ];
   for (const e of chronological) {
@@ -121,7 +156,9 @@ for (const locale of ["zh", "en"]) {
       e.modelCard || "",
       e.paper || "",
       (e.updates ?? [])
-        .map((u) => [u.date, u[locale], u.url].join(" "))
+        .map((u) =>
+          [u.date, u[locale], u.url, u.secondUrl].filter(Boolean).join(" "),
+        )
         .join(" | "),
     ]);
   }
@@ -130,7 +167,7 @@ for (const locale of ["zh", "en"]) {
     "\uFEFF" + table.map((row) => row.map(quote).join(",")).join("\r\n"),
   );
   let md = cn
-    ? "# 智能之树 · 人工智能时间线\n\n整理至 2026-12-25。序章回顾 1928 年起的研究里程碑，主线从 ChatGPT 开放研究预览开始。收录代表性模型、开放权重、工具、产品和论文。同日多条事件并列，日期沿用所引来源的记法，论文取首次提交或发表日期。开放权重的许可各有不同。★ 为重点节点。"
+    ? "# 智慧树 · 人工智能时间线\n\n整理至 2026-12-25。序章回顾 1928 年起的研究里程碑，主线从 ChatGPT 开放研究预览开始。收录代表性模型、开放权重、工具、产品和论文。同日多条事件并列，日期沿用所引来源的记法，论文取首次提交或发表日期。开放权重的许可各有不同。★ 为重点节点。"
     : "# A Tree of Intelligence · AI timeline\n\nCompiled through 25 December 2026. The prologue traces research milestones from 1928. The main timeline starts with the ChatGPT research preview. This selection includes models, weight releases, tools, products and papers. Dates follow the linked announcements, platform logs or paper submissions. Licenses for open weights vary. A star marks selected highlights.";
   let prev = "";
   for (const [i, row] of table.slice(1).entries()) {
@@ -181,7 +218,17 @@ for (const locale of ["zh", "en"]) {
         )
         .concat(
           (chronological[i].updates ?? []).map(
-            (u) => "[" + u.date + " " + u[locale] + "](" + u.url + ")",
+            (u) =>
+              "[" +
+              u.date +
+              " " +
+              u[locale] +
+              "](" +
+              u.url +
+              ")" +
+              (u.secondUrl
+                ? " · [" + (cn ? "补充来源" : "More") + "](" + u.secondUrl + ")"
+                : ""),
           ),
         )
         .join(" · ") +

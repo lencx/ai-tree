@@ -102,8 +102,8 @@ function Filter({
 }
 function download(rows: Milestone[], lang: Language) {
   const header = copy(lang)(
-    "Date|Team|Category|Name|Milestone|Source|Second source|GitHub|Hugging Face|Paper|Project updates",
-    "日期|机构|类别|名称|事件|来源|补充来源|GitHub|Hugging Face|论文|项目进展",
+    "Date|Team|Category|Name|Milestone|Source|Second source|GitHub|Hugging Face|Paper|Related milestones",
+    "日期|机构|类别|名称|事件|来源|补充来源|GitHub|Hugging Face|论文|相关进展",
   ).split("|");
   const body = rows.map((e) => {
     const a = e[lang];
@@ -119,7 +119,9 @@ function download(rows: Milestone[], lang: Language) {
       e.modelCard || "",
       e.paper || "",
       (e.updates ?? [])
-        .map((u) => [u.date, u[lang], u.url].join(" "))
+        .map((u) =>
+          [u.date, u[lang], u.url, u.secondUrl].filter(Boolean).join(" "),
+        )
         .join(" | "),
     ];
   });
@@ -142,18 +144,30 @@ const searchIndex = new Map(
       e.github,
       e.modelCard,
       e.paper,
-      ...(e.updates ?? []).flatMap((u) => [u.en, u.zh]),
+      ...(e.updates ?? []).flatMap((u) => [
+        u.date,
+        u.en,
+        u.zh,
+        u.url,
+        u.secondUrl,
+      ]),
       ...[e.en, e.zh].map((a) =>
-        [...a.labels, a.org, a.note, a.type].join(" "),
+        [
+          ...a.labels,
+          ...a.labels.map((s) => s.replaceAll("-", " ")),
+          a.org,
+          a.note,
+          a.type,
+        ].join(" "),
       ),
     ]
       .join(" ")
       .toLowerCase(),
   ]),
 );
-// Exact project searches prefer the project and its aliases over incidental
+// Exact searches prefer the model or project and its aliases over incidental
 // mentions in other descriptions (for instance, "Ollama" in "VideoLLaMA").
-const projectNames = new Map(
+const aliases = new Map(
   timeline
     .filter((e) => e.updates)
     .flatMap((e) =>
@@ -161,7 +175,11 @@ const projectNames = new Map(
         ...e.en.labels,
         ...e.zh.labels,
         ...e.updates!.flatMap((u) => [u.en, u.zh]),
-      ].map((label) => [label.toLowerCase(), e] as const),
+      ].flatMap((label) =>
+        [label, label.replaceAll("-", " ")].map(
+          (name) => [name.toLowerCase(), e] as const,
+        ),
+      ),
     ),
 );
 const choices = (field: "org" | "type", lang: Language) =>
@@ -205,7 +223,7 @@ export function Archive({
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const q = query.toLowerCase().trim();
-  const exact = projectNames.get(q);
+  const exact = aliases.get(q);
   const filtered = timeline.filter(
     (e) =>
       open &&
@@ -473,6 +491,21 @@ export function Detail({
           <Dialog.Description className="my-4 text-[15px] leading-6 text-slate-200">
             {a.note}
           </Dialog.Description>
+          {event.updates && (
+            <ul
+              aria-label={copy(lang)("Related milestones", "相关进展")}
+              className="mb-4 grid gap-1.5 text-xs leading-5 text-slate-300"
+            >
+              {event.updates.map((u) => (
+                <li key={u.date + u.url} className="flex gap-3">
+                  <time className="shrink-0 font-mono text-[#eacd93]">
+                    {u.date}
+                  </time>
+                  {u[lang]}
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="border-t border-white/10 pt-3">
             <SourceTooltips>
               <Sources event={event} lang={lang} />

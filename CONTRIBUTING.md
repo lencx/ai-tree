@@ -3,7 +3,7 @@
 ## Add a milestone
 
 1. Edit the matching year in [src/data](src/data). Use [origins.json](src/data/origins.json) for events before 30 November 2022.
-2. Give each project one entry at its earliest documented milestone. Append later releases and renames to its `updates` array with `date`, `en`, `zh` and `url`. Keep distinct model releases as separate entries.
+2. Give each project one entry at its earliest documented milestone. For a model, keep its preview, paper and dated revisions with the main release. Store related dates in `updates` with `date`, `en`, `zh`, `url` and an optional `secondUrl`. Keep distinct model versions and sizes separate.
 3. Keep dates in order and assign IDs above the current maximum. Leave gaps from merged entries intact. Include both languages, matching label counts and one or two primary sources. Add `paper`, `github` or `modelCard` when available.
 4. Run `npm run validate` to check the timeline and regenerate both languages in CSV and Markdown.
 

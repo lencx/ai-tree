@@ -85,6 +85,9 @@ export function sourcesFor(event: Milestone) {
   for (const url of event.links) add(url);
   if (event.github) add(event.github);
   if (event.modelCard) add(event.modelCard);
-  for (const update of event.updates ?? []) add(update.url, update);
+  for (const update of event.updates ?? []) {
+    add(update.url, update);
+    if (update.secondUrl) add(update.secondUrl, update);
+  }
   return groups;
 }

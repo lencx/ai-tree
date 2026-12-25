@@ -11,7 +11,13 @@ export interface Milestone {
   key: boolean;
   links: string[];
   paper?: string;
-  updates?: { date: string; en: string; zh: string; url: string }[];
+  updates?: {
+    date: string;
+    en: string;
+    zh: string;
+    url: string;
+    secondUrl?: string;
+  }[];
   github?: string;
   modelCard?: string;
   en: EventCopy;
