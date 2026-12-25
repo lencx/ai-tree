@@ -93,6 +93,40 @@ try {
     };
     await checkPanelFocus();
     await shot("archive");
+    const resource = (kind) =>
+      page.locator('article .reference[data-kind="' + kind + '"]');
+    for (const kind of [
+      "github",
+      "huggingface",
+      "article",
+      "paper",
+      "docs",
+      "release",
+      "changelog",
+    ]) {
+      const first = resource(kind).first();
+      assert(await first.getAttribute("aria-label"));
+      assert.equal(await first.locator("svg,img").count(), 1);
+    }
+    assert.equal(
+      await resource("paper").filter({ hasText: "Paper" }).count(),
+      await resource("paper").count(),
+    );
+    assert(
+      await resource("huggingface")
+        .first()
+        .locator("img")
+        .evaluate(async (img) => {
+          await img.decode();
+          return img.naturalWidth > 0;
+        }),
+    );
+    assert.equal(
+      await page
+        .locator('article a[href*="pubmed.ncbi.nlm.nih.gov/2185863/"]')
+        .getAttribute("data-kind"),
+      "paper",
+    );
     await page.keyboard.press("Tab");
     assert(
       await language.evaluate(
@@ -156,6 +190,12 @@ try {
     await page.locator(".archive").waitFor({ state: "detached" });
     await checkPanelFocus();
     await shot("detail");
+    for (const kind of ["article", "changelog", "github", "huggingface"]) {
+      await page
+        .locator('.detail .reference[data-kind="' + kind + '"]')
+        .first()
+        .waitFor();
+    }
     await language.click();
     assert.equal(await language.innerText(), "中文");
     assert.equal(

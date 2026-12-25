@@ -13,6 +13,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Select } from "@base-ui/react/select";
 import { useState, useRef } from "react";
 import { timeline, copy, type Language, type Milestone } from "../data";
+import { Sources, papers } from "./Sources";
 
 interface PanelProps {
   lang: Language;
@@ -20,57 +21,6 @@ interface PanelProps {
   close: () => void;
 }
 
-function Sources({ event, lang }: { event: Milestone; lang: Language }) {
-  const tr = copy(lang);
-  const resources = event.links.map((url, i) => {
-    const { hostname, pathname } = new URL(url);
-    const path = pathname.split("/").filter(Boolean);
-    const label =
-      hostname === "github.com"
-        ? path.length === 2
-          ? "GitHub"
-          : tr("GitHub history", "GitHub 记录")
-        : hostname === "huggingface.co"
-          ? "Hugging Face"
-          : hostname === "arxiv.org" || hostname === "doi.org"
-            ? tr("Paper", "论文")
-            : i
-              ? tr("Second source", "补充来源")
-              : tr("Source", "来源");
-    return { url, label };
-  });
-  if (event.github) resources.push({ url: event.github, label: "GitHub" });
-  if (event.modelCard)
-    resources.push({ url: event.modelCard, label: "Hugging Face" });
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      {event.paper && (
-        <cite className="w-full text-xs leading-5 text-amber-100/80">
-          {event.paper}
-        </cite>
-      )}
-      {resources.map(({ url, label }) => (
-        <a
-          className="source"
-          key={url}
-          title={label + " · " + url}
-          aria-label={label + " · " + url}
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {url.startsWith("https://github.com/") ? (
-            <MarkGithubIcon size={16} />
-          ) : (
-            <>
-              {label} <ArrowUpRight className="inline" size={13} />
-            </>
-          )}
-        </a>
-      ))}
-    </div>
-  );
-}
 function PanelActions({
   lang,
   toggleLanguage,
@@ -205,15 +155,7 @@ const choices = (field: "org" | "type", lang: Language) =>
 // Grouped announcements can launch models in two media on the same day.
 function matchesCategory(e: Milestone, type: string) {
   if (!type || type === e.en.type) return true;
-  if (type === "Papers")
-    return (
-      !!e.paper ||
-      e.links.some((s) =>
-        /^https:\/\/(arxiv.org|doi.org|pubmed.ncbi.nlm.nih.gov|aclanthology.org|proceedings.mlr.press|papers.nips.cc)\//.test(
-          s,
-        ),
-      )
-    );
+  if (type === "Papers") return papers.has(e);
   if (type === "Text")
     return (
       ["General", "Open weights", "Reasoning", "Code"].includes(e.en.type) ||

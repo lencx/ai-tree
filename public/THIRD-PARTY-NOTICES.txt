@@ -1,3 +1,9 @@
+Hugging Face logo
+Official brand asset from https://huggingface.co/brand
+Used to identify links to Hugging Face.
+
+--------------------
+
 @babel/runtime
 
 MIT License

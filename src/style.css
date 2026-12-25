@@ -504,12 +504,53 @@ button {
   height: 1px;
   background: #d4e9ff12;
 }
-.archive-event a,
-.detail a {
+.reference {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  min-height: 24px;
+  gap: 5px;
+  min-height: 30px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #90d8cd;
+  border-radius: 5px;
+}
+.reference[data-kind="paper"] {
+  color: #b9c9ff;
+}
+.reference[data-kind="docs"],
+.reference[data-kind="changelog"] {
+  color: #94caf9;
+}
+.reference[data-kind="issue"],
+.reference[data-kind="history"],
+.reference[data-kind="release"],
+.reference[data-kind="pull"] {
+  color: #dab6fe;
+}
+.reference[data-kind="github"],
+.reference[data-kind="huggingface"] {
+  justify-content: center;
+  min-width: 30px;
+  margin-inline: -4px;
+  color: #e5edf6;
+}
+.reference:is(:hover, :focus-visible) {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.reference[data-kind="github"]:hover,
+.reference[data-kind="huggingface"]:hover {
+  background: #def5ff13;
+}
+@media (pointer: coarse) {
+  .reference {
+    min-height: 38px;
+  }
+  .reference[data-kind="github"],
+  .reference[data-kind="huggingface"] {
+    min-width: 38px;
+  }
 }
 .archive-footer {
   padding: 4px var(--gutter) max(4px, env(safe-area-inset-bottom));
