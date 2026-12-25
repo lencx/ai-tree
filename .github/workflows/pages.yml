@@ -25,7 +25,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node --experimental-strip-types --test scripts/flight.test.mjs
-      - run: cp timeline-*.csv timeline-*.md dist/
+      - run: cp LICENSE timeline-*.csv timeline-*.md dist/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

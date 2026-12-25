@@ -64,4 +64,8 @@ npm run render -- film zh 1080 24
 
 The movies fade to the night sky. The interactive site continues into another tree. Pushing to `main` runs the [Pages workflow](.github/workflows/pages.yml) to publish the site and both timeline exports.
 
-Created by [lencx](https://lencx.me). [Third-party notices](public/THIRD-PARTY-NOTICES.txt)
+## License
+
+[MIT](LICENSE) © 2026 [lencx](https://lencx.me). See [third-party notices](public/THIRD-PARTY-NOTICES.txt) for dependency licenses.
+
+Created by [lencx](https://lencx.me). [GitHub Sponsors](https://github.com/sponsors/lencx) · [Buy Me a Coffee](https://www.buymeacoffee.com/lencx)
