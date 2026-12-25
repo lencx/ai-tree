@@ -20,6 +20,7 @@ export function sourceKind(url: string) {
   const host = hostname.replace(/^www\./, "");
   const path = pathname.toLowerCase();
   if (host === "github.com") {
+    if (path.endsWith("/changelog.md")) return "changelog";
     const route = path.split("/")[3];
     if (route === "releases") return "release";
     if (route === "issues") return "issue";
@@ -35,9 +36,12 @@ export function sourceKind(url: string) {
     if (path.includes("/commits/")) return "history";
     return "huggingface";
   }
-  if (academic.has(host) || /\/publications?\//.test(path)) return "paper";
   if (path.endsWith(".pdf")) return "pdf";
-  if (/\/(changelog|updates|release-notes)(\/|$)/.test(path))
+  if (academic.has(host) || /\/publications?\//.test(path)) return "paper";
+  if (
+    /\/(changelog|updates|release-notes)(\/|$)/.test(path) ||
+    path.endsWith("-release-notes")
+  )
     return "changelog";
   if (
     /\/(docs|documentation)\//.test(path) ||
@@ -45,7 +49,7 @@ export function sourceKind(url: string) {
     host === "ai.google.dev"
   )
     return "docs";
-  if (host === "pypi.org") return "package";
+  if (host === "pypi.org" || host === "npmjs.com") return "package";
   if (
     host === "x.com" ||
     host === "news.ycombinator.com" ||
@@ -57,11 +61,30 @@ export function sourceKind(url: string) {
 }
 export type SourceKind = ReturnType<typeof sourceKind>;
 
-export function sourcesFor(
-  event: Milestone,
-): { url: string; kind: SourceKind }[] {
-  const urls = new Set(event.links);
-  if (event.github) urls.add(event.github);
-  if (event.modelCard) urls.add(event.modelCard);
-  return Array.from(urls, (url) => ({ url, kind: sourceKind(url) }));
+export interface Source {
+  url: string;
+  address: string;
+  update?: NonNullable<Milestone["updates"]>[number];
+}
+
+export function sourcesFor(event: Milestone) {
+  const groups = new Map<SourceKind, Source[]>();
+  const seen = new Set<string>();
+  function add(url: string, update?: Source["update"]) {
+    if (seen.has(url)) return;
+    seen.add(url);
+    const kind = sourceKind(url);
+    const group = groups.get(kind) ?? [];
+    group.push({
+      url,
+      address: url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""),
+      update,
+    });
+    groups.set(kind, group);
+  }
+  for (const url of event.links) add(url);
+  if (event.github) add(event.github);
+  if (event.modelCard) add(event.modelCard);
+  for (const update of event.updates ?? []) add(update.url, update);
+  return groups;
 }

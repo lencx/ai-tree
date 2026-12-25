@@ -13,7 +13,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Select } from "@base-ui/react/select";
 import { useState, useRef } from "react";
 import { timeline, copy, type Language, type Milestone } from "../data";
-import { Sources, papers } from "./Sources";
+import { Sources, SourceTooltips, papers } from "./Sources";
 
 interface PanelProps {
   lang: Language;
@@ -102,8 +102,8 @@ function Filter({
 }
 function download(rows: Milestone[], lang: Language) {
   const header = copy(lang)(
-    "Date|Team|Category|Name|Milestone|Source|Second source|GitHub|Hugging Face|Paper",
-    "日期|机构|类别|名称|事件|来源|补充来源|GitHub|Hugging Face|论文",
+    "Date|Team|Category|Name|Milestone|Source|Second source|GitHub|Hugging Face|Paper|Project updates",
+    "日期|机构|类别|名称|事件|来源|补充来源|GitHub|Hugging Face|论文|项目进展",
   ).split("|");
   const body = rows.map((e) => {
     const a = e[lang];
@@ -118,6 +118,9 @@ function download(rows: Milestone[], lang: Language) {
       e.github || "",
       e.modelCard || "",
       e.paper || "",
+      (e.updates ?? [])
+        .map((u) => [u.date, u[lang], u.url].join(" "))
+        .join(" | "),
     ];
   });
   const csv = [header, ...body]
@@ -139,6 +142,7 @@ const searchIndex = new Map(
       e.github,
       e.modelCard,
       e.paper,
+      ...(e.updates ?? []).flatMap((u) => [u.en, u.zh]),
       ...[e.en, e.zh].map((a) =>
         [...a.labels, a.org, a.note, a.type].join(" "),
       ),
@@ -146,6 +150,19 @@ const searchIndex = new Map(
       .join(" ")
       .toLowerCase(),
   ]),
+);
+// Exact project searches prefer the project and its aliases over incidental
+// mentions in other descriptions (for instance, "Ollama" in "VideoLLaMA").
+const projectNames = new Map(
+  timeline
+    .filter((e) => e.updates)
+    .flatMap((e) =>
+      [
+        ...e.en.labels,
+        ...e.zh.labels,
+        ...e.updates!.flatMap((u) => [u.en, u.zh]),
+      ].map((label) => [label.toLowerCase(), e] as const),
+    ),
 );
 const choices = (field: "org" | "type", lang: Language) =>
   Array.from(
@@ -188,6 +205,7 @@ export function Archive({
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const q = query.toLowerCase().trim();
+  const exact = projectNames.get(q);
   const filtered = timeline.filter(
     (e) =>
       open &&
@@ -195,7 +213,12 @@ export function Archive({
         (year === "early" ? e.date < "2022" : e.date.startsWith(year))) &&
       (!org || org === e.en.org) &&
       matchesCategory(e, type) &&
-      searchIndex.get(e)!.includes(q),
+      (exact
+        ? e === exact ||
+          e.en.labels.some((label) =>
+            label.toLowerCase().split(/[ -]/).includes(q),
+          )
+        : searchIndex.get(e)!.includes(q)),
   );
   const years = [
     { value: "early", label: tr("Before 2022", "2022 年以前") },
@@ -332,43 +355,45 @@ export function Archive({
             ref={list}
             className="archive-list min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6"
           >
-            {filtered.map((e) => {
-              const a = e[lang];
-              return (
-                <article
-                  key={e.id}
-                  className="archive-event space-y-1.5 py-4"
-                  data-key={!!e.key}
-                >
-                  <div className="flex flex-wrap items-baseline gap-x-2.5 text-xs leading-5 text-slate-400">
-                    <time className="font-mono text-[#eacd93]">{e.date}</time>
-                    <span>
-                      {a.org} · {a.type}
-                    </span>
-                  </div>
-                  <button
-                    className="group text-left text-base font-semibold text-[#fff7df] hover:text-teal-200"
-                    onClick={() => pick(e)}
+            <SourceTooltips>
+              {filtered.map((e) => {
+                const a = e[lang];
+                return (
+                  <article
+                    key={e.id}
+                    className="archive-event space-y-1.5 py-4"
+                    data-key={!!e.key}
                   >
-                    {e.key && (
-                      <Sparkle
-                        size={13}
-                        className="mr-1.5 inline text-amber-300"
-                        fill="currentColor"
+                    <div className="flex flex-wrap items-baseline gap-x-2.5 text-xs leading-5 text-slate-400">
+                      <time className="font-mono text-[#eacd93]">{e.date}</time>
+                      <span>
+                        {a.org} · {a.type}
+                      </span>
+                    </div>
+                    <button
+                      className="group text-left text-base font-semibold text-[#fff7df] hover:text-teal-200"
+                      onClick={() => pick(e)}
+                    >
+                      {e.key && (
+                        <Sparkle
+                          size={13}
+                          className="mr-1.5 inline text-amber-300"
+                          fill="currentColor"
+                        />
+                      )}
+                      {a.labels.join(" / ")}{" "}
+                      <ArrowUpRight
+                        size={14}
+                        className="inline text-slate-500 group-hover:text-teal-200"
+                        aria-hidden
                       />
-                    )}
-                    {a.labels.join(" / ")}{" "}
-                    <ArrowUpRight
-                      size={14}
-                      className="inline text-slate-500 group-hover:text-teal-200"
-                      aria-hidden
-                    />
-                  </button>
-                  <p className="text-sm leading-6 text-slate-300">{a.note}</p>
-                  <Sources event={e} lang={lang} />
-                </article>
-              );
-            })}
+                    </button>
+                    <p className="text-sm leading-6 text-slate-300">{a.note}</p>
+                    <Sources event={e} lang={lang} />
+                  </article>
+                );
+              })}
+            </SourceTooltips>
             {!filtered.length && (
               <p className="py-8">
                 {tr("No matching events.", "没有匹配的事件。")}
@@ -449,7 +474,9 @@ export function Detail({
             {a.note}
           </Dialog.Description>
           <div className="border-t border-white/10 pt-3">
-            <Sources event={event} lang={lang} />
+            <SourceTooltips>
+              <Sources event={event} lang={lang} />
+            </SourceTooltips>
           </div>
         </Dialog.Popup>
       </Dialog.Portal>

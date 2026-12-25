@@ -7,10 +7,48 @@ const events = fs
   .flatMap((file) => JSON.parse(fs.readFileSync(new URL(file, root))));
 const chronological = [...events].sort((a, b) => a.date.localeCompare(b.date));
 const ids = new Set();
+const projects = new Map();
+function registerProject(key, item) {
+  const owner = projects.get(key);
+  assert(
+    !owner || owner === item,
+    "Duplicate project " + key + " — put subsequent releases in updates",
+  );
+  projects.set(key, item);
+}
 for (const item of events) {
   assert(item.date && Number.isFinite(Date.parse(item.date)));
   assert(Number.isInteger(item.id) && item.id >= 0 && !ids.has(item.id));
   ids.add(item.id);
+  const project =
+    item.updates ||
+    ["Products", "Frameworks & agents", "Tools & protocols"].includes(
+      item.en.type,
+    );
+  if (project) {
+    if (item.github) registerProject(item.github.toLowerCase(), item);
+    for (const label of item.en.labels) {
+      registerProject(
+        label.toLowerCase().replace(/\s+v?\d+(?:\.\d+)*$/, ""),
+        item,
+      );
+    }
+  }
+  let previous = item.date;
+  const urls = new Set(
+    [...item.links, item.github, item.modelCard].filter(Boolean),
+  );
+  for (const update of item.updates ?? []) {
+    assert(update.en && update.zh && Number.isFinite(Date.parse(update.date)));
+    assert(
+      update.date >= previous &&
+        new URL(update.url).protocol === "https:" &&
+        !urls.has(update.url),
+    );
+    previous = update.date;
+    urls.add(update.url);
+    registerProject(update.en.toLowerCase(), item);
+  }
   assert(item.links.length <= 2);
   for (const [link, domain] of [
     [item.github, "github.com"],
@@ -33,7 +71,6 @@ for (const item of events) {
       item.links.every((s) => new URL(s).protocol === "https:"),
   );
 }
-assert.equal(Math.max(...ids), events.length - 1);
 console.log(events.length + " events with English and Chinese descriptions");
 const quote = (s) => '"' + String(s).replaceAll('"', '""') + '"';
 for (const locale of ["zh", "en"]) {
@@ -52,6 +89,7 @@ for (const locale of ["zh", "en"]) {
           "GitHub",
           "Hugging Face",
           "论文",
+          "项目进展",
         ]
       : [
           "Date",
@@ -65,6 +103,7 @@ for (const locale of ["zh", "en"]) {
           "GitHub",
           "Hugging Face",
           "Paper",
+          "Project updates",
         ],
   ];
   for (const e of chronological) {
@@ -81,6 +120,9 @@ for (const locale of ["zh", "en"]) {
       e.github || "",
       e.modelCard || "",
       e.paper || "",
+      (e.updates ?? [])
+        .map((u) => [u.date, u[locale], u.url].join(" "))
+        .join(" | "),
     ]);
   }
   fs.writeFileSync(
@@ -91,7 +133,7 @@ for (const locale of ["zh", "en"]) {
     ? "# 智能之树 · 人工智能时间线\n\n整理至 2026-12-25。序章回顾 1928 年起的研究里程碑，主线从 ChatGPT 开放研究预览开始。收录代表性模型、开放权重、工具、产品和论文。同日多条事件并列，日期沿用所引来源的记法，论文取首次提交或发表日期。开放权重的许可各有不同。★ 为重点节点。"
     : "# A Tree of Intelligence · AI timeline\n\nCompiled through 25 December 2026. The prologue traces research milestones from 1928. The main timeline starts with the ChatGPT research preview. This selection includes models, weight releases, tools, products and papers. Dates follow the linked announcements, platform logs or paper submissions. Licenses for open weights vary. A star marks selected highlights.";
   let prev = "";
-  for (const row of table.slice(1)) {
+  for (const [i, row] of table.slice(1).entries()) {
     const year = row[0].slice(0, 4),
       group =
         row[0] < "2022-11-30"
@@ -136,6 +178,11 @@ for (const locale of ["zh", "en"]) {
             "](" +
             u +
             ")",
+        )
+        .concat(
+          (chronological[i].updates ?? []).map(
+            (u) => "[" + u.date + " " + u[locale] + "](" + u.url + ")",
+          ),
         )
         .join(" · ") +
       " |";

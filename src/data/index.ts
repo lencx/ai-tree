@@ -11,6 +11,7 @@ export interface Milestone {
   key: boolean;
   links: string[];
   paper?: string;
+  updates?: { date: string; en: string; zh: string; url: string }[];
   github?: string;
   modelCard?: string;
   en: EventCopy;
@@ -23,7 +24,8 @@ const files = import.meta.glob<Milestone[]>("./*.json", {
 export const timeline = Object.values(files)
   .flat()
   .sort((a, b) => a.date.localeCompare(b.date));
-export const eventsById = [...timeline].sort((a, b) => a.id - b.id);
+// Merging a project retires its later IDs. Other nodes keep their scene IDs.
+export const eventsById = Object.fromEntries(timeline.map((e) => [e.id, e]));
 export function copy(lang: Language) {
   return (en: string, zh: string) => (lang === "zh" ? zh : en);
 }
