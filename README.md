@@ -10,7 +10,7 @@ A Christmas tree made of 535 milestones in artificial intelligence. Follow the l
 
 - Drag horizontally to spin the tree. Sweep the pointer over the lights to leave a trail.
 - Scroll, swipe vertically or drag the calendar ruler to move through time. Arrow keys step between events. Home and End jump to the first and last dates.
-- Select a name to read the event and open its sources. Use the list icon to search in either language, filter the archive or export matching rows.
+- Select a name to read the event and open its sources. Use the history icon to search in either language, filter the archive or export matching rows.
 - Choose **Fireworks** to launch the names. Tap the sky for more bursts. The ruler follows the dissolving layers back through history and sweeps forward as the tree reforms.
 - Switch languages without losing the selection. With reduced motion enabled the page opens on the assembled tree.
 
@@ -64,4 +64,4 @@ npm run render -- film zh 1080 24
 
 The movies fade to the night sky. The interactive site continues into another tree. Pushing to `main` runs the [Pages workflow](.github/workflows/pages.yml) to publish the site and both timeline exports.
 
-Made by [lencx](https://github.com/lencx). [Third-party notices](public/THIRD-PARTY-NOTICES.txt)
+Created by [lencx](https://lencx.me). [Third-party notices](public/THIRD-PARTY-NOTICES.txt)

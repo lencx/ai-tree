@@ -1,4 +1,13 @@
-import { ArrowUpRight, ChevronDown, Download, Sparkle, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Download,
+  Languages,
+  RotateCcw,
+  Search,
+  Sparkle,
+  X,
+} from "lucide-react";
 import { MarkGithubIcon } from "@primer/octicons-react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Select } from "@base-ui/react/select";
@@ -62,14 +71,25 @@ function Sources({ event, lang }: { event: Milestone; lang: Language }) {
     </div>
   );
 }
-function Close({ lang }: { lang: Language }) {
+function PanelActions({
+  lang,
+  toggleLanguage,
+}: Pick<PanelProps, "lang" | "toggleLanguage">) {
+  const tr = copy(lang);
   return (
-    <Dialog.Close
-      className="pill w-9 text-lg"
-      aria-label={copy(lang)("Close", "关闭")}
-    >
-      <X size={17} />
-    </Dialog.Close>
+    <div className="panel-actions flex items-center">
+      <button
+        className="language-toggle"
+        onClick={toggleLanguage}
+        lang={tr("zh-CN", "en")}
+      >
+        <Languages size={16} aria-hidden />
+        {tr("中文", "English")}
+      </button>
+      <Dialog.Close aria-label={tr("Close", "关闭")}>
+        <X size={19} />
+      </Dialog.Close>
+    </div>
   );
 }
 type Option = { value: string; label: string };
@@ -78,11 +98,13 @@ function Filter({
   value,
   options,
   change,
+  compact,
 }: {
   label: string;
   value: string;
   options: Option[];
   change: (s: string) => void;
+  compact?: string;
 }) {
   const items = [{ value: "", label }, ...options];
   return (
@@ -93,10 +115,14 @@ function Filter({
     >
       <Select.Trigger
         aria-label={label}
-        className="flex h-10 min-w-0 items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/4 px-2.5 text-sm hover:bg-white/9"
+        className="filter-trigger"
+        title={items.find((item) => item.value === value)?.label}
+        data-active={!!value}
       >
-        <Select.Value className="truncate" />
-        <Select.Icon className="text-amber-200">
+        <Select.Value className="truncate">
+          {compact || items.find((o) => o.value === value)?.label}
+        </Select.Value>
+        <Select.Icon className="shrink-0 text-slate-400">
           <ChevronDown size={14} />
         </Select.Icon>
       </Select.Trigger>
@@ -106,7 +132,7 @@ function Filter({
           sideOffset={5}
           alignItemWithTrigger={false}
         >
-          <Select.Popup className="min-w-[var(--anchor-width)] overflow-hidden rounded-xl border border-white/15 bg-[#101b24] p-1 text-sm shadow-2xl">
+          <Select.Popup className="min-w-[var(--anchor-width)] max-w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-xl border border-white/15 bg-[#101b24] p-1 text-sm shadow-2xl">
             <Select.List className="max-h-[min(360px,calc(var(--available-height)-12px))] overflow-y-auto overscroll-contain">
               {items.map((o) => (
                 <Select.Item
@@ -217,6 +243,7 @@ export function Archive({
     [year, setYear] = useState(""),
     [org, setOrg] = useState(""),
     [type, setType] = useState("");
+  const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const q = query.toLowerCase().trim();
   const filtered = timeline.filter(
@@ -236,6 +263,7 @@ export function Archive({
     })),
   ];
   const media = [
+    ["", tr("All", "全部")],
     ["Text", tr("Text", "文本")],
     ["Images & vision", tr("Image", "图像")],
     ["Audio", tr("Audio", "音频")],
@@ -257,29 +285,33 @@ export function Archive({
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="shade" />
-        <Dialog.Popup className="panel fixed inset-y-0 right-0 z-30 flex w-full max-w-[530px] flex-col border-l border-white/10 outline-none">
-          <header className="space-y-3 px-4 pt-6 pb-3 sm:px-6">
-            <div className="flex items-center gap-3">
-              <Dialog.Title className="mr-auto font-serif text-2xl">
+        <Dialog.Popup
+          ref={panel}
+          initialFocus={panel}
+          tabIndex={-1}
+          className="panel archive fixed inset-y-0 right-0 z-30 flex w-full max-w-[530px] flex-col border-l border-white/10 outline-none"
+        >
+          <header className="archive-head">
+            <div className="flex items-center justify-between gap-3">
+              <Dialog.Title className="font-serif text-2xl text-[#fff4d7]">
                 {tr("AI timeline", "人工智能年表")}
               </Dialog.Title>
-              <button className="quiet" onClick={toggleLanguage}>
-                {tr("中文", "English")}
-              </button>
-              <Close lang={lang} />
+              <PanelActions lang={lang} toggleLanguage={toggleLanguage} />
             </div>
-            <input
-              type="search"
-              className="h-11 w-full rounded-xl border border-white/15 bg-black/25 px-3 text-base"
-              placeholder={tr(
-                "Search models, people and tools",
-                "搜索模型、人物和工具",
-              )}
-              aria-label={tr("Search", "搜索")}
-              value={query}
-              onChange={(e) => change(setQuery)(e.target.value)}
-            />
-            <div className="grid grid-cols-[1fr_1.1fr_1.2fr] gap-1.5">
+            <label className="archive-search">
+              <Search size={17} aria-hidden className="shrink-0" />
+              <input
+                type="search"
+                placeholder={tr(
+                  "Search models, people, tools",
+                  "搜索模型、人物和工具",
+                )}
+                aria-label={tr("Search", "搜索")}
+                value={query}
+                onChange={(e) => change(setQuery)(e.target.value)}
+              />
+            </label>
+            <div className="archive-filters">
               <Filter
                 label={tr("All years", "全部年份")}
                 value={year}
@@ -295,6 +327,11 @@ export function Archive({
               <Filter
                 label={tr("All types", "全部类别")}
                 value={type}
+                compact={
+                  type
+                    ? media.find(([value]) => value === type)?.[1]
+                    : undefined
+                }
                 options={[
                   { value: "Text", label: tr("Text models", "文本模型") },
                   { value: "Papers", label: tr("Papers", "论文") },
@@ -303,74 +340,87 @@ export function Archive({
                 change={change(setType)}
               />
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div
+              className="archive-tabs"
+              role="group"
+              aria-label={tr("Quick filters", "快捷筛选")}
+            >
               {media.map(([value, label]) => (
                 <button
                   key={value}
                   aria-pressed={type === value}
-                  className="chip"
                   onClick={() => change(setType)(type === value ? "" : value)}
                 >
                   {label}
                 </button>
               ))}
-              <button
-                className="quiet ml-auto"
-                onClick={() => {
-                  setQuery("");
-                  setOrg("");
-                  setYear("");
-                  change(setType)("");
-                }}
-              >
-                {tr("Reset", "重置")}
-              </button>
             </div>
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span role="status">
-                {filtered.length} / {timeline.length} {tr("events", "条事件")}
+            <div className="archive-summary flex items-center gap-3 text-xs text-slate-400">
+              <span role="status" className="mr-auto tabular-nums">
+                {filtered.length === timeline.length
+                  ? timeline.length
+                  : filtered.length + " / " + timeline.length}{" "}
+                {tr(filtered.length === 1 ? "event" : "events", "条事件")}
               </span>
+              {(query || year || org || type) && (
+                <button
+                  className="inline-flex items-center gap-1 hover:text-white"
+                  onClick={() => {
+                    setQuery("");
+                    setOrg("");
+                    setYear("");
+                    change(setType)("");
+                  }}
+                >
+                  <RotateCcw size={12} aria-hidden />
+                  {tr("Reset", "重置")}
+                </button>
+              )}
               <button
-                className="source disabled:opacity-30"
+                className="source inline-flex items-center gap-1.5 disabled:opacity-30"
                 disabled={!filtered.length}
                 onClick={() => download(filtered, lang)}
               >
-                {tr("Export CSV", "导出 CSV")}{" "}
-                <Download size={13} className="inline" />
+                <Download size={14} aria-hidden />
+                {tr("Export CSV", "导出 CSV")}
               </button>
             </div>
           </header>
           <div
             ref={list}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-white/12 px-4 pb-10 sm:px-6"
+            className="archive-list min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6"
           >
             {filtered.map((e) => {
               const a = e[lang];
               return (
                 <article
                   key={e.id}
-                  className="space-y-1.5 border-b border-white/10 py-4"
+                  className="archive-event space-y-1.5 py-4"
+                  data-key={!!e.key}
                 >
-                  <div className="text-xs leading-5 text-slate-400">
-                    <time className="mr-3 font-mono text-amber-100/85">
-                      {e.date}
-                    </time>
-                    {a.org} · {a.type}
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 text-xs leading-5 text-slate-400">
+                    <time className="font-mono text-[#eacd93]">{e.date}</time>
+                    <span>
+                      {a.org} · {a.type}
+                    </span>
                   </div>
                   <button
-                    className="text-left text-base font-semibold text-[#fff7df] hover:text-teal-200"
+                    className="group text-left text-base font-semibold text-[#fff7df] hover:text-teal-200"
                     onClick={() => pick(e)}
                   >
                     {e.key && (
-                      <span className="text-amber-300">
-                        <Sparkle
-                          size={14}
-                          className="mr-1 inline"
-                          fill="currentColor"
-                        />
-                      </span>
+                      <Sparkle
+                        size={13}
+                        className="mr-1.5 inline text-amber-300"
+                        fill="currentColor"
+                      />
                     )}
-                    {a.labels.join(" / ")}
+                    {a.labels.join(" / ")}{" "}
+                    <ArrowUpRight
+                      size={14}
+                      className="inline text-slate-500 group-hover:text-teal-200"
+                      aria-hidden
+                    />
                   </button>
                   <p className="text-sm leading-6 text-slate-300">{a.note}</p>
                   <Sources event={e} lang={lang} />
@@ -389,8 +439,18 @@ export function Archive({
               )}
             </p>
           </div>
-          <footer className="flex items-center justify-between border-t border-white/10 px-5 text-xs text-slate-400">
-            <span>{tr("Created by lencx", "作者 lencx")}</span>
+          <footer className="archive-footer flex items-center justify-between border-t border-white/10 text-xs text-slate-400">
+            <span lang="en">
+              Created by{" "}
+              <a
+                className="source font-medium hover:underline"
+                href="https://lencx.me"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                lencx
+              </a>
+            </span>
             <a
               className="quiet inline-flex w-9 items-center justify-center"
               href="https://github.com/lencx"
@@ -413,6 +473,7 @@ export function Detail({
   close,
   toggleLanguage,
 }: { event: Milestone | null } & PanelProps) {
+  const panel = useRef<HTMLDivElement>(null);
   if (!event) return null;
   const a = event[lang];
   return (
@@ -424,29 +485,31 @@ export function Detail({
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="shade bg-black/20!" />
-        {a && event && (
-          <Dialog.Popup className="panel fixed right-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-40 max-h-[85dvh] w-[min(400px,calc(100vw-32px))] space-y-4 overflow-y-auto rounded-2xl border border-white/15 p-5 outline-none sm:right-8 sm:bottom-1/4">
-            <div className="flex items-center gap-3">
-              <time className="mr-auto font-mono text-sm text-amber-200">
-                {event.date}
-              </time>
-              <button className="quiet" onClick={toggleLanguage}>
-                {copy(lang)("中文", "English")}
-              </button>
-              <Close lang={lang} />
-            </div>
-            <Dialog.Title className="font-serif text-2xl text-[#fff4d7]">
-              {a.labels.join(" / ")}
-            </Dialog.Title>
-            <p className="text-sm text-slate-400">
-              {a.org} · {a.type}
-            </p>
-            <Dialog.Description className="text-[15px] leading-6 text-slate-200">
-              {a.note}
-            </Dialog.Description>
+        <Dialog.Popup
+          ref={panel}
+          initialFocus={panel}
+          tabIndex={-1}
+          className="panel detail fixed right-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-40 w-[min(400px,calc(100vw-32px))] overflow-y-auto rounded-2xl border border-white/15 p-5 outline-none sm:right-8"
+        >
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <time className="font-mono text-sm text-[#eacd93]">
+              {event.date}
+            </time>
+            <PanelActions lang={lang} toggleLanguage={toggleLanguage} />
+          </div>
+          <Dialog.Title className="font-serif text-2xl leading-tight text-[#fff4d7]">
+            {a.labels.join(" / ")}
+          </Dialog.Title>
+          <p className="mt-1.5 text-sm text-slate-400">
+            {a.org} · {a.type}
+          </p>
+          <Dialog.Description className="my-4 text-[15px] leading-6 text-slate-200">
+            {a.note}
+          </Dialog.Description>
+          <div className="border-t border-white/10 pt-3">
             <Sources event={event} lang={lang} />
-          </Dialog.Popup>
-        )}
+          </div>
+        </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
   );

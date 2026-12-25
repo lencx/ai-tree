@@ -78,6 +78,29 @@ try {
     await page
       .locator('a[href="https://github.com/lencx"]')
       .waitFor({ state: "visible" });
+    const author = page.locator('footer a[href="https://lencx.me"]');
+    assert.equal(await author.innerText(), "lencx");
+    assert.match(await author.locator("..").innerText(), /Created by lencx/);
+    const language = page.getByRole("dialog").locator(".language-toggle");
+    const checkPanelFocus = async () => {
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute("role") === "dialog",
+      );
+      assert.equal(
+        await language.evaluate((el) => getComputedStyle(el).outlineStyle),
+        "none",
+      );
+    };
+    await checkPanelFocus();
+    await shot("archive");
+    await page.keyboard.press("Tab");
+    assert(
+      await language.evaluate(
+        (el) =>
+          el.matches(":focus-visible") &&
+          getComputedStyle(el).textDecorationLine === "underline",
+      ),
+    );
     await page.getByRole("button", { name: "Papers", exact: true }).click();
     await page
       .getByRole("searchbox")
@@ -98,6 +121,10 @@ try {
     const search = page.getByRole("searchbox");
     await search.fill("DeepSeek-R1");
     await page.getByRole("dialog").getByText("中文", { exact: true }).click();
+    assert.equal(
+      await language.evaluate((el) => getComputedStyle(el).outlineStyle),
+      "none",
+    );
     assert.equal(await search.inputValue(), "DeepSeek-R1");
     await shot("search");
     assert(
@@ -126,7 +153,16 @@ try {
       .getByText(/DeepSeek-R1/)
       .first()
       .waitFor();
+    await page.locator(".archive").waitFor({ state: "detached" });
+    await checkPanelFocus();
     await shot("detail");
+    await language.click();
+    assert.equal(await language.innerText(), "中文");
+    assert.equal(
+      await language.evaluate((el) => getComputedStyle(el).outlineStyle),
+      "none",
+    );
+    await language.click();
     await page.keyboard.press("Escape");
     console.log("closed detail");
     await page.locator("#lang").click();

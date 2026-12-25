@@ -2,7 +2,7 @@ import {
   ArrowRightToLine,
   ArrowLeftToLine,
   ArrowUpRight,
-  List,
+  History,
   Languages,
   Maximize,
   Orbit,
@@ -124,7 +124,7 @@ export default function App() {
                 aria-label={tr("Timeline", "年表")}
                 onClick={() => setArchive(true)}
               >
-                <List size={20} />
+                <History size={20} />
               </button>
             </nav>
           </header>
