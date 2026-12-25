@@ -15,9 +15,9 @@ Explore 602 milestones in AI, from information theory in 1928 to coding agents a
 
 Scroll through time, drag to rotate, and press **Space** to pause or resume. Tap to gather starlight as the tree grows or launch fireworks once it’s lit. Press **H** to cycle views and **Esc** or long-press to return.
 
-Open the [floating globe](https://lencx.me/ai-tree/?view=floating) or [stardust globe](https://lencx.me/ai-tree/?view=globe) from the toolbar. Both designs are available in **Share card** as portrait, square, or landscape PNGs. Your details stay in the browser.
+Open the [floating globe](https://lencx.me/ai-tree/?view=floating) or [stardust globe](https://lencx.me/ai-tree/?view=globe). Move the pointer to the bottom or tap the chevron to switch.
 
-Open **Timeline** to search milestones and browse original sources.
+Search sources in **Timeline**. Use **Share card** for portrait, square, or landscape PNGs. Your details stay in the browser.
 
 ## Run locally
 

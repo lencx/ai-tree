@@ -115,10 +115,33 @@ try {
     );
     await page.locator("#globe").click();
     await page.locator('main[data-view="floating"]').waitFor();
-    await page.mouse.move(90, 160);
-    await page.locator('.globe-controls [data-globe="globe"]').click();
+    const globeBar = page.locator(".globe-controls");
+    const waitForGlobeBar = (open) =>
+      page.locator('.globe-controls[data-open="' + open + '"]').waitFor();
+    await waitForGlobeBar(false);
+    if (name === "mobile") {
+      await page.touchscreen.tap(width / 2, height - 30);
+      await waitForGlobeBar(true);
+      await page.touchscreen.tap(44, 150);
+      await waitForGlobeBar(false);
+      await page.locator(".globe-handle").tap();
+    } else {
+      await page.mouse.move(90, 160);
+      await waitForGlobeBar(false);
+      await page.mouse.move(90, height - 12);
+      await waitForGlobeBar(true);
+      await page.mouse.move(width / 2, height / 2);
+      await waitForGlobeBar(false);
+      await page.mouse.move(width / 2, height - 55);
+    }
+    await waitForGlobeBar(true);
+    const stardust = globeBar.locator('[data-globe="globe"]');
+    if (name === "mobile") await stardust.tap();
+    else await stardust.click();
     await page.locator('main[data-view="globe"]').waitFor();
-    await page.locator(".globe-controls > button").click();
+    const exitGlobe = page.locator(".globe-controls > button");
+    if (name === "mobile") await exitGlobe.tap();
+    else await exitGlobe.click();
     await show("particles");
     if (name === "mobile") await page.touchscreen.tap(56, 192);
     else await page.mouse.click(56, 192);

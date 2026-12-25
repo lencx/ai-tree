@@ -1,5 +1,5 @@
-import { createLucideIcon, Orbit, Sparkles, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronUp, createLucideIcon, Orbit, Sparkles, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { copy, type Language } from "./data";
 import type { GlobeMode, View } from "./scene/controller";
 
@@ -52,37 +52,71 @@ export function GlobeControls({
   value,
   change,
 }: Props & { change: (v: View) => void }) {
-  const [idle, setIdle] = useState(false);
+  const [open, setOpen] = useState<"mouse" | "touch" | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const handle = useRef<HTMLButtonElement>(null);
+  const tr = copy(lang);
   useEffect(() => {
-    let timer: number;
-    function wake() {
-      clearTimeout(timer);
-      setIdle(false);
-      timer = window.setTimeout(() => setIdle(true), 3200);
+    function track(e: PointerEvent) {
+      if (e.pointerType === "touch") return;
+      const zone = Math.min(144, Math.max(88, innerHeight * 0.14));
+      setOpen(e.clientY >= innerHeight - zone ? "mouse" : null);
     }
-    setIdle(false);
-    timer = window.setTimeout(() => setIdle(true), 5200);
-    window.addEventListener("load", wake);
-    window.addEventListener("pointermove", wake);
-    window.addEventListener("pointerdown", wake);
-    window.addEventListener("keydown", wake);
+    function dismiss() {
+      setOpen(null);
+    }
+    function leave(e: PointerEvent) {
+      if (!e.relatedTarget && e.pointerType !== "touch") dismiss();
+    }
+    function touch(e: PointerEvent) {
+      if (e.pointerType !== "touch") return;
+      const target = e.target as Node;
+      if (!panel.current?.contains(target) && !handle.current?.contains(target))
+        dismiss();
+    }
+    // Observe the pointer without placing a hit area over the 3D scene.
+    window.addEventListener("pointermove", track);
+    window.addEventListener("pointerout", leave);
+    window.addEventListener("pointerdown", touch);
+    window.addEventListener("blur", dismiss);
     return () => {
-      clearTimeout(timer);
-      window.removeEventListener("load", wake);
-      window.removeEventListener("pointermove", wake);
-      window.removeEventListener("pointerdown", wake);
-      window.removeEventListener("keydown", wake);
+      window.removeEventListener("pointermove", track);
+      window.removeEventListener("pointerout", leave);
+      window.removeEventListener("pointerdown", touch);
+      window.removeEventListener("blur", dismiss);
     };
-  }, [value]);
+  }, []);
+  useEffect(() => {
+    if (open !== "touch") return;
+    const timer = window.setTimeout(() => setOpen(null), 5000);
+    return () => clearTimeout(timer);
+  }, [open, value]);
   return (
-    <div className="globe-controls" data-idle={idle}>
-      <GlobeChoices lang={lang} value={value} change={change} />
+    <>
       <button
-        aria-label={copy(lang)("Exit snow globe", "退出水晶球")}
-        onClick={() => change("full")}
+        ref={handle}
+        className="globe-handle"
+        aria-label={tr("Toggle globe controls", "展开或收起水晶球控件")}
+        aria-controls="globe-controls"
+        aria-expanded={!!open}
+        onClick={() => setOpen(open ? null : "touch")}
       >
-        <X size={18} />
+        <ChevronUp size={21} />
       </button>
-    </div>
+      <div
+        id="globe-controls"
+        ref={panel}
+        className="globe-controls"
+        data-open={!!open}
+      >
+        <GlobeChoices lang={lang} value={value} change={change} />
+        <button
+          aria-label={tr("Exit snow globe", "退出水晶球")}
+          onClick={() => change("full")}
+        >
+          <X size={18} />
+        </button>
+      </div>
+    </>
   );
 }
