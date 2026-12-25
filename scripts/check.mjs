@@ -1,0 +1,138 @@
+import { chromium } from "playwright-core";
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const url = process.env.BASE_URL || "http://127.0.0.1:43826/";
+fs.mkdirSync("proof", { recursive: true });
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+try {
+  for (const [name, width, height] of [
+    ["desktop", 1440, 900],
+    ["mobile", 390, 844],
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width, height },
+      hasTouch: name === "mobile",
+    });
+    page.setDefaultTimeout(8500);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    const shot = async (tag) => {
+      console.log(name, tag);
+      await page.screenshot({
+        path: "proof/" + name + "-" + tag + ".png",
+        timeout: 10000,
+      });
+    };
+    await page.goto(url, { waitUntil: "load" });
+    await page.waitForSelector("#spot");
+    await page.waitForTimeout(550);
+    await shot("home");
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    assert.equal(
+      await page.locator("p").filter({ hasText: "WebGL 2" }).count(),
+      0,
+    );
+    const stamp = () => page.locator("#scale").getAttribute("aria-valuetext");
+    assert.equal(
+      await page.locator('a[href="https://github.com/lencx"]').count(),
+      1,
+    );
+    await page.locator("#present").click();
+    await shot("tree");
+    await page.locator("#origin").click();
+    await page.waitForTimeout(375);
+    assert((await stamp()) < "1950");
+    await shot("early");
+    await page.locator("#travel").click();
+    const date = await stamp();
+    const box = await page.locator("#scale").boundingBox();
+    const x = width / 2,
+      y = box.y + 20;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 144, y, { steps: 7 });
+    await page.mouse.up();
+    await page.waitForTimeout(550);
+    assert((await stamp()) > date);
+    await page.keyboard.press("End");
+    await page.waitForFunction(
+      () =>
+        document.querySelector("#scale")?.getAttribute("aria-valuetext") ===
+        "2026-12-23",
+    );
+    assert.equal(await stamp(), "2026-12-23");
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.down();
+    await page.mouse.move(width / 2 + 114, height / 2, { steps: 5 });
+    await page.mouse.up();
+    await page.locator("#timeline").click();
+    await page.getByRole("button", { name: "Text", exact: true }).click();
+    assert((await page.locator("article").count()) > 200);
+    await page.getByRole("button", { name: "Video", exact: true }).click();
+    assert((await page.locator("article").count()) >= 25);
+    await page.getByRole("button", { name: "Audio", exact: true }).click();
+    assert((await page.locator("article").count()) >= 25);
+    await page.getByRole("button", { name: "Image", exact: true }).click();
+    assert((await page.locator("article").count()) >= 50);
+    await page.getByRole("button", { name: "Reset", exact: true }).click();
+    await page.getByRole("combobox", { name: "All years" }).click();
+    await page.getByRole("option", { name: "2025", exact: true }).click();
+    const search = page.getByRole("searchbox");
+    await search.fill("DeepSeek-R1");
+    await page.getByRole("dialog").getByText("中文", { exact: true }).click();
+    assert.equal(await search.inputValue(), "DeepSeek-R1");
+    await shot("search");
+    assert(
+      await page
+        .locator(
+          'article a[href="https://huggingface.co/deepseek-ai/DeepSeek-R1"]',
+        )
+        .count(),
+    );
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByText("导出 CSV", { exact: false }).click(),
+    ]);
+    assert(
+      fs
+        .readFileSync(await download.path(), "utf8")
+        .includes("https://github.com/deepseek-ai/DeepSeek-R1"),
+    );
+    await page
+      .locator("article button")
+      .filter({ hasText: "DeepSeek-R1" })
+      .first()
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByText(/DeepSeek-R1/)
+      .first()
+      .waitFor();
+    await shot("detail");
+    await page.keyboard.press("Escape");
+    console.log("closed detail");
+    await page.locator("#lang").click();
+    console.log("lang");
+    await page.locator("#fire").click();
+    console.log("fireworks");
+    await page.waitForTimeout(1650);
+    await shot("fire");
+    await page.locator("#present").click();
+    await page.locator("#spot").waitFor();
+    assert.deepEqual(errors, []);
+    console.log(name, "passed", page.url());
+    await page.close();
+  }
+} catch (error) {
+  console.error(error);
+  throw error;
+} finally {
+  await browser.close();
+}

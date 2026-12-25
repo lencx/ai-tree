@@ -6,3 +6,5 @@ proof/
 .env*
 timeline-*.csv
 timeline-*.md
+
+dist/

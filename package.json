@@ -1,0 +1,39 @@
+{
+  "name": "ai-tree",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && npm run validate && vite build",
+    "typecheck": "tsc --noEmit",
+    "validate": "node scripts/validate.mjs",
+    "preview": "vite preview",
+    "test": "node scripts/check.mjs",
+    "render": "node scripts/render.mjs",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" index.html scripts/*.mjs vite.config.ts"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@primer/octicons-react": "^19.44.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "0.185.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.2",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "~0.185.0",
+    "@vitejs/plugin-react": "^6",
+    "playwright-core": "1.60.0",
+    "prettier": "^3.6.2",
+    "tailwindcss": "^4.2",
+    "typescript": "~6.0.3",
+    "vite": "^8.1.5"
+  }
+}
