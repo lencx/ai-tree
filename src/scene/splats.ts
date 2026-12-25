@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 // A procedural radiance field for the light inside the tree. Each instance is a
 // world-space ellipsoid. We project its three axes through the camera Jacobian,
-// then factor the resulting 2D covariance to draw a three-sigma footprint.
+// then factor the resulting 2D covariance to draw a truncated Gaussian footprint.
 export function makeSplats(
   parent: THREE.Group,
   uniforms: Record<string, { value: number }>,
@@ -10,23 +10,23 @@ export function makeSplats(
   rnd: () => number,
 ) {
   const viewport = new THREE.Vector2(1, 1);
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(
-      [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0],
-      3,
-    ),
-  );
-  geometry.setIndex([0, 1, 2, 0, 2, 3]);
-  const count = 2048;
-  const data = new Float32Array(count * 4);
+  // Batch the quads in a single indexed draw. Repeating each immutable
+  // seed costs little and avoids many tiny instances on software WebGL.
+  const geometry = new THREE.BufferGeometry();
+  const count = 1536;
+  const data = new Float32Array(count * 16);
+  const positions = new Float32Array(count * 12);
+  const indices = new Uint16Array(count * 6);
   for (let i = 0; i < count; i++) {
-    // Interleave the layers so a smaller instance budget keeps the same look.
-    data.set([rnd(), rnd(), rnd(), i % 16], i * 4);
+    const seed = [rnd(), rnd(), rnd(), i % 16];
+    const v = 4 * i;
+    for (let j = 0; j < 4; j++) data.set(seed, (v + j) * 4);
+    positions.set([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], i * 12);
+    indices.set([v, v + 1, v + 2, v, v + 2, v + 3], i * 6);
   }
-  geometry.setAttribute("seed", new THREE.InstancedBufferAttribute(data, 4));
-  geometry.instanceCount = count;
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("seed", new THREE.BufferAttribute(data, 4));
   const material = new THREE.ShaderMaterial({
     uniforms: { ...uniforms, viewport: { value: viewport } },
     transparent: true,
@@ -110,7 +110,7 @@ export function makeSplats(
      float l00=sqrt(xx+variance);
      float l10=xy/l00;
      float l11=sqrt(max(.00001,yy+variance-l10*l10));
-     q=position.xy*3.;
+     q=position.xy*2.35;
      vec2 offset=vec2(q.x*l00,q.x*l10+q.y*l11);
      vec4 clip=projectionMatrix*vec4(c,1.);
      clip.xy+=2.*offset*clip.w/viewport;
@@ -123,8 +123,8 @@ export function makeSplats(
     varying vec3 color;
     void main(){
       float r2=dot(q,q);
-      if(r2>9.)discard;
-      gl_FragColor=vec4(color*exp(-.5*r2),1.);
+      float weight=max(0.,exp(-.5*r2)-.063);
+      gl_FragColor=vec4(color*weight*1.5,1.);
     }`,
   });
   const mesh = new THREE.Mesh(geometry, material);
@@ -134,7 +134,10 @@ export function makeSplats(
   return {
     resize(w: number, h: number) {
       viewport.set(w, h);
-      geometry.instanceCount = w * h < 640000 ? 1280 : count;
+      geometry.setDrawRange(
+        0,
+        6 * (w * h < 1000000 ? 512 : w * h < 2500000 ? 960 : count),
+      );
     },
     dispose() {
       parent.remove(mesh);
